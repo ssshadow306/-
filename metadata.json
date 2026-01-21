@@ -1,0 +1,7 @@
+{
+  "name": "LunaFlow - 智能生理期助手",
+  "description": "專為女性設計的智慧生理期紀錄 APP。具備經期預測、症狀追蹤、AI 健康助理與貼心通知功能。",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
