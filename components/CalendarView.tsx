@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import format from 'date-fns/format';
-import endOfMonth from 'date-fns/endOfMonth';
-import endOfWeek from 'date-fns/endOfWeek';
-import eachDayOfInterval from 'date-fns/eachDayOfInterval';
-import isSameMonth from 'date-fns/isSameMonth';
-import isSameDay from 'date-fns/isSameDay';
-import addDays from 'date-fns/addDays';
-import isWithinInterval from 'date-fns/isWithinInterval';
+import { 
+  format, 
+  endOfMonth, 
+  endOfWeek, 
+  eachDayOfInterval, 
+  isSameMonth, 
+  isSameDay, 
+  addDays,
+  isWithinInterval
+} from 'date-fns';
 import startOfMonth from 'date-fns/startOfMonth';
 import startOfWeek from 'date-fns/startOfWeek';
 import parseISO from 'date-fns/parseISO';
@@ -49,7 +51,6 @@ const CalendarView: React.FC<CalendarViewProps> = ({
     const dateStr = format(day, 'yyyy-MM-dd');
     
     // Find specifically if this day is a START date of a period
-    // Use string comparison to match App.tsx logic exactly
     const isStartDate = periods.some(p => p.startDate === dateStr);
 
     // Check if in recorded period (any day)
@@ -82,14 +83,12 @@ const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   if (selectedStatus.isStartDate) {
-    // If selecting the exact start date -> Delete option
     actionButtonConfig = {
       text: "刪除紀錄",
       colorClass: "bg-red-500 hover:bg-red-600 shadow-red-200",
       icon: <Trash2 size={16} />
     };
   } else if (selectedStatus.isPeriod) {
-    // If inside a period but NOT start date -> Modify option
     actionButtonConfig = {
       text: "改為經期開始",
       colorClass: "bg-rose-500 hover:bg-rose-600 shadow-rose-200",
@@ -141,7 +140,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({
             textClass = "text-pink-600";
           }
           
-          // Selection Style (Overrides base styles but keeps context)
+          // Selection Style
           if (isSelected) {
              if (isPeriod) {
                bgClass = "bg-rose-600 text-white shadow-lg ring-2 ring-rose-300 ring-offset-2 scale-105";
