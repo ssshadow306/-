@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { 
   addDays, 
-  parseISO, 
   format, 
   differenceInDays, 
   isWithinInterval,
@@ -16,11 +15,12 @@ import {
   isBefore,
   compareAsc,
   compareDesc,
-  startOfDay,
   endOfDay,
   isSameDay
 } from 'date-fns';
-import { zhTW } from 'date-fns/locale';
+import parseISO from 'date-fns/parseISO';
+import startOfDay from 'date-fns/startOfDay';
+import zhTW from 'date-fns/locale/zh-TW';
 
 import CalendarView from './components/CalendarView';
 import SymptomLogger from './components/SymptomLogger';
@@ -202,13 +202,11 @@ const App: React.FC = () => {
     const dateStr = format(date, 'yyyy-MM-dd');
 
     // 1. Strict Check: Is this date the START DATE of an existing period?
-    // Using isSameDay for robust date comparison (ignoring time)
-    const exactStartPeriodIndex = periods.findIndex(p => 
-      isSameDay(parseISO(p.startDate), date)
-    );
+    // Using string comparison is safer here to match the ID-like nature of startDate string.
+    const exactStartPeriodIndex = periods.findIndex(p => p.startDate === dateStr);
 
     if (exactStartPeriodIndex >= 0) {
-      if (confirm('確定要刪除這筆經期紀錄嗎？')) {
+      if (window.confirm('確定要刪除這筆經期紀錄嗎？')) {
         const newPeriods = [...periods];
         newPeriods.splice(exactStartPeriodIndex, 1);
         setPeriods(newPeriods);
@@ -219,7 +217,6 @@ const App: React.FC = () => {
 
     // 2. Overlap Check: Is this date INSIDE an existing period (but not start)?
     // If YES -> MOVE Start Date to here (Modify)
-    // This allows user to click Day 3 and make it Day 1.
     const overlappingPeriodIndex = periods.findIndex(p => 
       isWithinInterval(date, { 
         start: startOfDay(parseISO(p.startDate)), 

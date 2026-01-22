@@ -1,19 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import { 
   format, 
-  startOfMonth, 
   endOfMonth, 
-  startOfWeek, 
   endOfWeek, 
   eachDayOfInterval, 
   isSameMonth, 
   isSameDay, 
   addDays,
   isWithinInterval,
-  parseISO,
   differenceInDays
 } from 'date-fns';
-import { zhTW } from 'date-fns/locale';
+import startOfMonth from 'date-fns/startOfMonth';
+import startOfWeek from 'date-fns/startOfWeek';
+import parseISO from 'date-fns/parseISO';
+import zhTW from 'date-fns/locale/zh-TW';
 import { ChevronLeft, ChevronRight, Droplets, Calendar as CalendarIcon, Trash2, Edit2 } from 'lucide-react';
 import { PeriodCycle, SymptomLog } from '../types';
 
@@ -49,8 +49,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({
   const prevMonth = () => setCurrentMonth(addDays(currentMonth, -32));
 
   const getDayStatus = (day: Date) => {
+    const dateStr = format(day, 'yyyy-MM-dd');
+    
     // Find specifically if this day is a START date of a period
-    const isStartDate = periods.some(p => isSameDay(parseISO(p.startDate), day));
+    // Use string comparison to match App.tsx logic exactly
+    const isStartDate = periods.some(p => p.startDate === dateStr);
 
     // Check if in recorded period (any day)
     const isPeriod = periods.some(p => 
