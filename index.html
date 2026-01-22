@@ -7,23 +7,46 @@
     <meta name="description" content="LunaFlow - 專為女性設計的智慧生理期紀錄助手" />
     <title>LunaFlow - 智能生理期助手</title>
     
-    <!-- 使用 Tailwind CSS CDN 確保樣式無需額外設定即可運作 -->
+    <!-- 使用 Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     
     <style>
-      /* 針對 Chrome, Safari, Opera 隱藏捲軸，保持介面乾淨 */
       .no-scrollbar::-webkit-scrollbar {
         display: none;
       }
-      /* 針對 IE, Edge, Firefox 隱藏捲軸 */
       .no-scrollbar {
-        -ms-overflow-style: none;  /* IE and Edge */
-        scrollbar-width: none;  /* Firefox */
+        -ms-overflow-style: none;
+        scrollbar-width: none;
       }
       body {
         -webkit-tap-highlight-color: transparent;
-        background-color: #fdf2f8; /* pink-50 */
-        overscroll-behavior-y: none; /* 防止手機瀏覽器下拉重新整理的預設行為 */
+        background-color: #fdf2f8;
+        overscroll-behavior-y: none;
+      }
+      /* 簡單的 CSS 載入動畫，確保 React 載入前有畫面 */
+      #loading-fallback {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background-color: #fdf2f8;
+        z-index: 0;
+        transition: opacity 0.5s;
+      }
+      .spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid #fce7f3;
+        border-top-color: #f43f5e;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      /* 當 root 有內容時 (React 已掛載)，隱藏 loading */
+      #root:not(:empty) + #loading-fallback {
+        display: none;
       }
     </style>
   <script type="importmap">
@@ -43,7 +66,13 @@
 </script>
 </head>
   <body class="bg-pink-50 text-gray-800 antialiased">
-    <div id="root"></div>
+    <div id="root" style="position: relative; z-index: 1;"></div>
+    
+    <div id="loading-fallback">
+      <div class="spinner"></div>
+      <p class="mt-4 text-rose-500 font-bold tracking-widest text-sm">LUNA FLOW</p>
+    </div>
+
     <!-- 這是連接 React (Vite) 程式碼的關鍵入口 -->
     <script type="module" src="/index.tsx"></script>
   </body>

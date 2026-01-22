@@ -4,7 +4,8 @@ import {
   MessageCircleHeart, 
   Settings as SettingsIcon, 
   Bell, 
-  Sparkles 
+  Sparkles,
+  Key
 } from 'lucide-react';
 import { 
   addDays, 
@@ -105,6 +106,9 @@ const App: React.FC = () => {
     }
   });
 
+  // API Key State
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_api_key') || '');
+
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [aiAdvice, setAiAdvice] = useState<string>('');
   const [loadingAdvice, setLoadingAdvice] = useState(false);
@@ -185,12 +189,11 @@ const App: React.FC = () => {
     };
 
     if (activeTab === AppTab.CALENDAR) {
-       if (!aiAdvice) {
-         fetchAdvice();
-       }
+       // Only fetch if we haven't or if there is no key (to show error)
+       fetchAdvice();
     }
     return () => { isMounted = false; };
-  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday]); 
+  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday, apiKey]); 
 
   // --- Handlers ---
 
@@ -202,7 +205,6 @@ const App: React.FC = () => {
     const dateStr = format(date, 'yyyy-MM-dd');
 
     // 1. Strict Check: Is this date the START DATE of an existing period?
-    // Using string comparison is safer here to match the ID-like nature of startDate string.
     const exactStartPeriodIndex = periods.findIndex(p => p.startDate === dateStr);
 
     if (exactStartPeriodIndex >= 0) {
@@ -216,7 +218,6 @@ const App: React.FC = () => {
     }
 
     // 2. Overlap Check: Is this date INSIDE an existing period (but not start)?
-    // If YES -> MOVE Start Date to here (Modify)
     const overlappingPeriodIndex = periods.findIndex(p => 
       isWithinInterval(date, { 
         start: startOfDay(parseISO(p.startDate)), 
@@ -239,8 +240,7 @@ const App: React.FC = () => {
       return;
     }
 
-    // 3. Proximity Check (Smart Move): Is this date VERY CLOSE (e.g. within 5 days) to an existing period?
-    // If YES -> MOVE that nearby period to here
+    // 3. Proximity Check (Smart Move)
     const nearPeriodIndex = periods.findIndex(p => {
       const pStart = startOfDay(parseISO(p.startDate));
       const diff = Math.abs(differenceInDays(date, pStart));
@@ -331,6 +331,18 @@ const App: React.FC = () => {
      }
   };
 
+  const handleSaveApiKey = () => {
+    localStorage.setItem('gemini_api_key', apiKey);
+    alert('API Key 已儲存！請重新整理頁面以確保生效。');
+    window.location.reload();
+  };
+
+  const handleClearApiKey = () => {
+    localStorage.removeItem('gemini_api_key');
+    setApiKey('');
+    alert('API Key 已清除。');
+  };
+
   // --- Render Functions ---
 
   const renderContent = () => {
@@ -399,6 +411,32 @@ const App: React.FC = () => {
           <div className="p-4 pb-24 animate-fade-in space-y-4">
              <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
              
+             {/* API Key Settings */}
+             <div className="bg-white rounded-2xl shadow-sm p-4 border border-rose-100">
+                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
+                  <Key size={18} className="text-rose-500" /> AI 功能設定
+                </h3>
+                <p className="text-xs text-gray-500 mb-3">
+                  請輸入 Google Gemini API Key 以啟用 AI 建議與聊天功能。
+                  <br/>(如果已在部署環境設定環境變數，則無需輸入)
+                </p>
+                <input 
+                  type="text" 
+                  value={apiKey} 
+                  onChange={e => setApiKey(e.target.value)}
+                  placeholder="輸入 API Key (如: AIza...)" 
+                  className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                />
+                <div className="flex gap-2">
+                   <button onClick={handleSaveApiKey} className="flex-1 bg-rose-500 text-white text-sm py-2 rounded-lg font-bold shadow-md active:scale-95 transition-transform">
+                     儲存並重新整理
+                   </button>
+                   <button onClick={handleClearApiKey} className="px-4 text-red-500 text-sm border border-red-200 rounded-lg font-medium hover:bg-red-50">
+                     清除
+                   </button>
+                </div>
+             </div>
+
              {/* Cycle Settings */}
              <div className="bg-white rounded-2xl shadow-sm p-4">
                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">

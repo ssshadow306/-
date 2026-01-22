@@ -1,10 +1,13 @@
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 import { UserSettings, SymptomLog, PeriodCycle } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
 // Using the Flash model for quick UI responses
 const MODEL_NAME = 'gemini-3-flash-preview';
+
+// Helper to get API Key from storage or env
+const getApiKey = (): string | undefined => {
+  return localStorage.getItem('gemini_api_key') || process.env.API_KEY;
+};
 
 export const getAIAdvice = async (
   currentDate: Date,
@@ -13,7 +16,8 @@ export const getAIAdvice = async (
   cycleDay: number,
   isPeriodToday: boolean
 ): Promise<string> => {
-  if (!process.env.API_KEY) return "請設置 API Key 以獲取 AI 建議。";
+  const apiKey = getApiKey();
+  if (!apiKey) return "請至「設定」頁面輸入 API Key 以獲取 AI 建議。";
 
   // Detailed status construction
   let statusContext = "";
@@ -52,14 +56,18 @@ export const getAIAdvice = async (
   `;
 
   try {
+    const ai = new GoogleGenAI({ apiKey });
     const response: GenerateContentResponse = await ai.models.generateContent({
       model: MODEL_NAME,
       contents: prompt,
     });
     return response.text || "保持心情愉快，多喝溫水喔！";
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error fetching advice:", error);
-    return "無法連線到 AI 助理，請稍後再試。記得多休息！";
+    if (error.message?.includes('401') || error.message?.includes('403')) {
+      return "API Key 無效或過期，請檢查設定。";
+    }
+    return "無法連線到 AI 助理，請檢查網路或 API Key。";
   }
 };
 
@@ -67,9 +75,11 @@ export const chatWithAI = async (
   history: { role: string; text: string }[],
   userMessage: string
 ): Promise<string> => {
-  if (!process.env.API_KEY) return "請設置 API Key 以使用聊天功能。";
+  const apiKey = getApiKey();
+  if (!apiKey) return "請至「設定」頁面輸入 API Key 以使用聊天功能。";
 
   try {
+    const ai = new GoogleGenAI({ apiKey });
     const chat = ai.chats.create({
       model: MODEL_NAME,
       config: {
