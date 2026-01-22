@@ -7,17 +7,15 @@ import {
   Sparkles,
   Key
 } from 'lucide-react';
-import { 
-  addDays, 
-  format, 
-  differenceInDays, 
-  isWithinInterval, 
-  isBefore, 
-  compareAsc, 
-  compareDesc, 
-  endOfDay,
-  isSameDay
-} from 'date-fns';
+import addDays from 'date-fns/addDays';
+import format from 'date-fns/format';
+import differenceInDays from 'date-fns/differenceInDays';
+import isWithinInterval from 'date-fns/isWithinInterval';
+import isBefore from 'date-fns/isBefore';
+import compareAsc from 'date-fns/compareAsc';
+import compareDesc from 'date-fns/compareDesc';
+import endOfDay from 'date-fns/endOfDay';
+import isSameDay from 'date-fns/isSameDay';
 import startOfDay from 'date-fns/startOfDay';
 import parseISO from 'date-fns/parseISO';
 
