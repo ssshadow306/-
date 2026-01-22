@@ -7,8 +7,7 @@ import {
   isSameMonth, 
   isSameDay, 
   addDays,
-  isWithinInterval,
-  differenceInDays
+  isWithinInterval
 } from 'date-fns';
 import startOfMonth from 'date-fns/startOfMonth';
 import startOfWeek from 'date-fns/startOfWeek';
