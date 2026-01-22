@@ -202,7 +202,7 @@ const App: React.FC = () => {
   const handlePeriodToggle = (date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd');
 
-    // 1. Strict Check: Is this date the START DATE of an existing period?
+    // 1. Strict Check: Is this date the START DATE of a period?
     const exactStartPeriodIndex = periods.findIndex(p => p.startDate === dateStr);
 
     if (exactStartPeriodIndex >= 0) {
