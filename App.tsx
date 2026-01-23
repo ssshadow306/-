@@ -30,10 +30,6 @@ import ChatInterface from './components/ChatInterface';
 import { getAIAdvice } from './services/geminiService';
 import { PeriodCycle, SymptomLog, AppTab, UserSettings, ChatMessage } from './types';
 
-// Access the global constant for display purposes (safe check)
-// @ts-ignore
-const HAS_API_KEY = typeof process.env.API_KEY !== 'undefined' && process.env.API_KEY.length > 0;
-
 // Browser API Wrapper for Notifications
 const sendNotification = (title: string, body: string) => {
   if (!("Notification" in window)) return;
@@ -55,6 +51,15 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>(AppTab.CALENDAR);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
+  // Safe check for API Key existence without crashing if process is undefined
+  const hasApiKey = useMemo(() => {
+    try {
+      return typeof process !== 'undefined' && process.env && process.env.API_KEY && process.env.API_KEY.length > 0;
+    } catch (e) {
+      return false;
+    }
+  }, []);
+
   const [periods, setPeriods] = useState<PeriodCycle[]>(() => {
     try {
       const saved = localStorage.getItem('periods');
@@ -149,6 +154,10 @@ const App: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
     const fetchAdvice = async () => {
+      if (!hasApiKey) {
+        setAiAdvice("⚠️ 請至設定確認 API Key 狀態");
+        return;
+      }
       setLoadingAdvice(true);
       const todayStr = format(new Date(), 'yyyy-MM-dd');
       const todayLog = symptoms.find(s => s.date === todayStr);
@@ -160,7 +169,7 @@ const App: React.FC = () => {
     };
     if (activeTab === AppTab.CALENDAR) fetchAdvice();
     return () => { isMounted = false; };
-  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday]); 
+  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday, hasApiKey]); 
 
   // --- Handlers ---
   const handleDateSelect = (date: Date) => setSelectedDate(date);
@@ -315,15 +324,17 @@ const App: React.FC = () => {
              <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
              
              {/* API Key Status Indicator */}
-             <div className={`rounded-2xl shadow-sm p-4 flex items-center justify-between ${HAS_API_KEY ? 'bg-green-50 border border-green-100' : 'bg-red-50 border border-red-100'}`}>
+             <div className={`rounded-2xl shadow-sm p-4 flex items-center justify-between ${hasApiKey ? 'bg-green-50 border border-green-100' : 'bg-red-50 border border-red-100'}`}>
                 <div className="flex items-center gap-3">
-                  {HAS_API_KEY ? <ShieldCheck className="text-green-500" size={24} /> : <ShieldAlert className="text-red-500" size={24} />}
+                  {hasApiKey ? <ShieldCheck className="text-green-500" size={24} /> : <ShieldAlert className="text-red-500" size={24} />}
                   <div>
-                    <h3 className={`font-bold ${HAS_API_KEY ? 'text-green-700' : 'text-red-700'}`}>
-                      {HAS_API_KEY ? 'AI 功能已就緒' : 'API Key 未設定'}
+                    <h3 className={`font-bold ${hasApiKey ? 'text-green-700' : 'text-red-700'}`}>
+                      {hasApiKey ? 'AI 功能已就緒' : 'API Key 未偵測到'}
                     </h3>
-                    <p className={`text-xs mt-0.5 ${HAS_API_KEY ? 'text-green-600' : 'text-red-600'}`}>
-                      {HAS_API_KEY ? '您可以正常使用 AI 建議與聊天功能。' : '請檢查 Netlify 環境變數設定 (API_KEY)。'}
+                    <p className={`text-xs mt-0.5 ${hasApiKey ? 'text-green-600' : 'text-red-600'}`}>
+                      {hasApiKey 
+                        ? '環境變數設定正確，AI 功能可正常使用。' 
+                        : '請檢查 Netlify "Environment variables" 設定 (API_KEY) 並重新部署 (Rebuild)。'}
                     </p>
                   </div>
                 </div>
@@ -354,7 +365,7 @@ const App: React.FC = () => {
              </div>
              <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">關於</h3>
-                <p className="text-sm text-gray-500">LunaFlow v3.4</p>
+                <p className="text-sm text-gray-500">LunaFlow v3.5</p>
                 <p className="text-xs text-gray-400 mt-1">資料僅存於本機。</p>
              </div>
           </div>
