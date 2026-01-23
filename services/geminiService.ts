@@ -16,7 +16,7 @@ export const getAIAdvice = async (
 
   if (!apiKey) {
     console.error("API Key is missing in getAIAdvice");
-    return "⚠️ 系統未偵測到 API Key。請確認 Netlify 環境變數設定，並重新部署 (Clear cache and deploy)。";
+    return "⚠️ 系統未偵測到 API Key，無法取得 AI 建議。";
   }
 
   // Detailed status construction

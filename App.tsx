@@ -51,14 +51,9 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>(AppTab.CALENDAR);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
-  // Safe check for API Key existence without crashing if process is undefined
-  const hasApiKey = useMemo(() => {
-    try {
-      return typeof process !== 'undefined' && process.env && process.env.API_KEY && process.env.API_KEY.length > 0;
-    } catch (e) {
-      return false;
-    }
-  }, []);
+  // Check if API Key is injected by Vite.
+  // Boolean conversion handles empty string ("") which is falsy.
+  const hasApiKey = Boolean(process.env.API_KEY);
 
   const [periods, setPeriods] = useState<PeriodCycle[]>(() => {
     try {
@@ -155,7 +150,7 @@ const App: React.FC = () => {
     let isMounted = true;
     const fetchAdvice = async () => {
       if (!hasApiKey) {
-        setAiAdvice("⚠️ 請至設定確認 API Key 狀態");
+        setAiAdvice("⚠️ 設定中未偵測到 API Key，AI 暫停服務。");
         return;
       }
       setLoadingAdvice(true);
@@ -334,7 +329,7 @@ const App: React.FC = () => {
                     <p className={`text-xs mt-0.5 ${hasApiKey ? 'text-green-600' : 'text-red-600'}`}>
                       {hasApiKey 
                         ? '環境變數設定正確，AI 功能可正常使用。' 
-                        : '請檢查 Netlify "Environment variables" 設定 (API_KEY) 並重新部署 (Rebuild)。'}
+                        : '請檢查 Netlify "Environment variables" 並重新部署 (Clear cache and deploy)。'}
                     </p>
                   </div>
                 </div>
@@ -365,7 +360,7 @@ const App: React.FC = () => {
              </div>
              <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">關於</h3>
-                <p className="text-sm text-gray-500">LunaFlow v3.5</p>
+                <p className="text-sm text-gray-500">LunaFlow v3.6</p>
                 <p className="text-xs text-gray-400 mt-1">資料僅存於本機。</p>
              </div>
           </div>

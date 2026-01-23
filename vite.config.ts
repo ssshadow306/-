@@ -4,21 +4,27 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Load env file based on `mode` in the current working directory.
-  const env = loadEnv(mode, (process as any).cwd(), '');
+  // Using '.' prevents TypeScript errors with process.cwd()
+  const env = loadEnv(mode, '.', '');
   
   // 優先讀取系統環境變數 (Netlify)，其次讀取 .env 檔案
+  // 這樣無論是在 Netlify UI 設定還是在 .env 檔案中設定都能抓到
   const apiKey = process.env.API_KEY || env.API_KEY || '';
 
-  // Debug log for build time
+  // 在打包時印出 Log，方便在 Netlify Deploy Log 中確認是否成功抓到 Key
   if (mode === 'production') {
-    console.log(`[Vite Build] API Key status: ${apiKey ? 'Present' : 'Missing'}`);
+    if (apiKey) {
+      console.log(`✅ [Vite Build] API Key injected successfully. (Length: ${apiKey.length})`);
+    } else {
+      console.error(`⚠️ [Vite Build] API Key NOT found. Please check Netlify Environment Variables.`);
+    }
   }
 
   return {
     base: './', 
     plugins: [react()],
     define: {
-      // Stringify the key to safely embed it as a string literal in the client code
+      // 將 Key 字串化後注入到程式碼中
       'process.env.API_KEY': JSON.stringify(apiKey)
     },
     server: {
