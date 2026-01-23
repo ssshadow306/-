@@ -7,8 +7,7 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
-  ShieldAlert
+  ShieldCheck
 } from 'lucide-react';
 import { 
   addDays, 
@@ -51,10 +50,6 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>(AppTab.CALENDAR);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
-  // Check if API Key is injected by Vite.
-  // Boolean conversion handles empty string ("") which is falsy.
-  const hasApiKey = Boolean(process.env.API_KEY);
-
   const [periods, setPeriods] = useState<PeriodCycle[]>(() => {
     try {
       const saved = localStorage.getItem('periods');
@@ -149,10 +144,6 @@ const App: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
     const fetchAdvice = async () => {
-      if (!hasApiKey) {
-        setAiAdvice("⚠️ 設定中未偵測到 API Key，AI 暫停服務。");
-        return;
-      }
       setLoadingAdvice(true);
       const todayStr = format(new Date(), 'yyyy-MM-dd');
       const todayLog = symptoms.find(s => s.date === todayStr);
@@ -164,7 +155,7 @@ const App: React.FC = () => {
     };
     if (activeTab === AppTab.CALENDAR) fetchAdvice();
     return () => { isMounted = false; };
-  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday, hasApiKey]); 
+  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday, symptoms]); // Added symptoms dependency to refresh advice when log changes
 
   // --- Handlers ---
   const handleDateSelect = (date: Date) => setSelectedDate(date);
@@ -318,19 +309,13 @@ const App: React.FC = () => {
           <div className="p-4 pb-24 animate-fade-in space-y-4">
              <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
              
-             {/* API Key Status Indicator */}
-             <div className={`rounded-2xl shadow-sm p-4 flex items-center justify-between ${hasApiKey ? 'bg-green-50 border border-green-100' : 'bg-red-50 border border-red-100'}`}>
+             {/* Offline Mode Indicator */}
+             <div className="rounded-2xl shadow-sm p-4 flex items-center justify-between bg-green-50 border border-green-100">
                 <div className="flex items-center gap-3">
-                  {hasApiKey ? <ShieldCheck className="text-green-500" size={24} /> : <ShieldAlert className="text-red-500" size={24} />}
+                  <ShieldCheck className="text-green-500" size={24} />
                   <div>
-                    <h3 className={`font-bold ${hasApiKey ? 'text-green-700' : 'text-red-700'}`}>
-                      {hasApiKey ? 'AI 功能已就緒' : 'API Key 未偵測到'}
-                    </h3>
-                    <p className={`text-xs mt-0.5 ${hasApiKey ? 'text-green-600' : 'text-red-600'}`}>
-                      {hasApiKey 
-                        ? '環境變數設定正確，AI 功能可正常使用。' 
-                        : '請檢查 Netlify "Environment variables" 並重新部署 (Clear cache and deploy)。'}
-                    </p>
+                    <h3 className="font-bold text-green-700">離線智慧模式已啟用</h3>
+                    <p className="text-xs mt-0.5 text-green-600">不需連接網路或 API Key，隨時隨地守護妳。</p>
                   </div>
                 </div>
              </div>
@@ -360,8 +345,8 @@ const App: React.FC = () => {
              </div>
              <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">關於</h3>
-                <p className="text-sm text-gray-500">LunaFlow v3.6</p>
-                <p className="text-xs text-gray-400 mt-1">資料僅存於本機。</p>
+                <p className="text-sm text-gray-500">LunaFlow v4.0 (Offline Mode)</p>
+                <p className="text-xs text-gray-400 mt-1">資料僅存於本機，無上傳風險。</p>
              </div>
           </div>
         );
