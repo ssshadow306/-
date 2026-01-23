@@ -6,7 +6,9 @@ import {
   Bell, 
   Sparkles,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ShieldCheck,
+  ShieldAlert
 } from 'lucide-react';
 import { 
   addDays, 
@@ -17,7 +19,6 @@ import {
   compareAsc, 
   compareDesc, 
   endOfDay,
-  isSameDay,
   startOfDay,
   parseISO
 } from 'date-fns';
@@ -28,6 +29,10 @@ import SymptomLogger from './components/SymptomLogger';
 import ChatInterface from './components/ChatInterface';
 import { getAIAdvice } from './services/geminiService';
 import { PeriodCycle, SymptomLog, AppTab, UserSettings, ChatMessage } from './types';
+
+// Access the global constant for display purposes (safe check)
+// @ts-ignore
+const HAS_API_KEY = typeof process.env.API_KEY !== 'undefined' && process.env.API_KEY.length > 0;
 
 // Browser API Wrapper for Notifications
 const sendNotification = (title: string, body: string) => {
@@ -215,7 +220,6 @@ const App: React.FC = () => {
 
       if (idx >= 0) newPeriods[idx] = newRecord;
       else {
-        // Check proximity for smart merge (optional, keeping logic simple for now)
         const nearIdx = periods.findIndex(p => Math.abs(differenceInDays(targetDate, startOfDay(parseISO(p.startDate)))) <= 5);
         if (nearIdx >= 0) newPeriods[nearIdx] = newRecord; 
         else newPeriods.push(newRecord);
@@ -310,6 +314,21 @@ const App: React.FC = () => {
           <div className="p-4 pb-24 animate-fade-in space-y-4">
              <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
              
+             {/* API Key Status Indicator */}
+             <div className={`rounded-2xl shadow-sm p-4 flex items-center justify-between ${HAS_API_KEY ? 'bg-green-50 border border-green-100' : 'bg-red-50 border border-red-100'}`}>
+                <div className="flex items-center gap-3">
+                  {HAS_API_KEY ? <ShieldCheck className="text-green-500" size={24} /> : <ShieldAlert className="text-red-500" size={24} />}
+                  <div>
+                    <h3 className={`font-bold ${HAS_API_KEY ? 'text-green-700' : 'text-red-700'}`}>
+                      {HAS_API_KEY ? 'AI 功能已就緒' : 'API Key 未設定'}
+                    </h3>
+                    <p className={`text-xs mt-0.5 ${HAS_API_KEY ? 'text-green-600' : 'text-red-600'}`}>
+                      {HAS_API_KEY ? '您可以正常使用 AI 建議與聊天功能。' : '請檢查 Netlify 環境變數設定 (API_KEY)。'}
+                    </p>
+                  </div>
+                </div>
+             </div>
+             
              <div className="bg-white rounded-2xl shadow-sm p-4">
                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><SettingsIcon size={18} /> 週期設定</h3>
                <div className="space-y-4">
@@ -323,6 +342,7 @@ const App: React.FC = () => {
                  </div>
                </div>
              </div>
+
              <div className="bg-white rounded-2xl shadow-sm p-4">
                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Bell size={18} /> 通知設定</h3>
                <div className="flex justify-between items-center">
@@ -334,7 +354,7 @@ const App: React.FC = () => {
              </div>
              <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">關於</h3>
-                <p className="text-sm text-gray-500">LunaFlow v3.2</p>
+                <p className="text-sm text-gray-500">LunaFlow v3.4</p>
                 <p className="text-xs text-gray-400 mt-1">資料僅存於本機。</p>
              </div>
           </div>

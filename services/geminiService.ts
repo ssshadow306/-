@@ -1,5 +1,5 @@
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
-import { UserSettings, SymptomLog, PeriodCycle } from "../types";
+import { SymptomLog, PeriodCycle } from "../types";
 
 // Using the Flash model for quick UI responses
 const MODEL_NAME = 'gemini-3-flash-preview';
@@ -11,10 +11,12 @@ export const getAIAdvice = async (
   cycleDay: number,
   isPeriodToday: boolean
 ): Promise<string> => {
+  // Access API key directly from process.env.API_KEY as per guidelines
   const apiKey = process.env.API_KEY;
+
   if (!apiKey) {
-    console.error("API_KEY is not defined in environment variables.");
-    return "系統設定錯誤：未設定 API Key。";
+    console.error("API Key is missing in getAIAdvice");
+    return "⚠️ 系統未偵測到 API Key。請確認 Netlify 環境變數設定，並重新部署 (Clear cache and deploy)。";
   }
 
   // Detailed status construction
@@ -23,7 +25,6 @@ export const getAIAdvice = async (
     statusContext = `今天是經期的第 ${cycleDay} 天。使用者正在流血中。`;
   } else {
     statusContext = `今天是生理週期的第 ${cycleDay} 天（非經期）。`;
-    // Rough estimation of phase for better context (assuming 28 days cycle)
     if (cycleDay > 7 && cycleDay <= 14) statusContext += " (可能是濾泡期/排卵前)";
     if (cycleDay > 14 && cycleDay <= 21) statusContext += " (可能是黃體期前期)";
     if (cycleDay > 21) statusContext += " (可能是經前/黃體期後期)";
@@ -54,15 +55,16 @@ export const getAIAdvice = async (
   `;
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     const response: GenerateContentResponse = await ai.models.generateContent({
       model: MODEL_NAME,
       contents: prompt,
     });
     return response.text || "保持心情愉快，多喝溫水喔！";
   } catch (error: any) {
-    console.error("Error fetching advice:", error);
-    return "無法連線到 AI 助理，請檢查網路。";
+    console.error("AI Advice Error:", error);
+    if (error.toString().includes("400") || error.toString().includes("403")) return "API Key 無效或權限不足，請檢查 Google AI Studio 設定。";
+    return "連線不穩定，請稍後再試。";
   }
 };
 
@@ -71,10 +73,10 @@ export const chatWithAI = async (
   userMessage: string
 ): Promise<string> => {
   const apiKey = process.env.API_KEY;
-  if (!apiKey) return "系統設定錯誤：未設定 API Key。";
+  if (!apiKey) return "⚠️ 請先設定 API Key 才能聊天。";
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     const chat = ai.chats.create({
       model: MODEL_NAME,
       config: {
@@ -89,7 +91,7 @@ export const chatWithAI = async (
     const result = await chat.sendMessage({ message: userMessage });
     return result.text || "抱歉，我現在有點累，請稍後再跟我說話。";
   } catch (error) {
-    console.error("Chat error:", error);
-    return "發生錯誤，請稍後再試。";
+    console.error("Chat Error:", error);
+    return "發生錯誤，請檢查網路。";
   }
 };
