@@ -17,11 +17,11 @@ import {
   compareAsc, 
   compareDesc, 
   endOfDay,
-  isSameDay
+  isSameDay,
+  startOfDay,
+  parseISO
 } from 'date-fns';
-import startOfDay from 'date-fns/startOfDay';
-import parseISO from 'date-fns/parseISO';
-import zhTW from 'date-fns/locale/zh-TW';
+import { zhTW } from 'date-fns/locale';
 
 import CalendarView from './components/CalendarView';
 import SymptomLogger from './components/SymptomLogger';

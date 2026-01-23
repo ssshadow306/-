@@ -7,12 +7,12 @@ import {
   isSameMonth, 
   isSameDay, 
   addDays,
-  isWithinInterval
+  isWithinInterval,
+  startOfMonth,
+  startOfWeek,
+  parseISO
 } from 'date-fns';
-import startOfMonth from 'date-fns/startOfMonth';
-import startOfWeek from 'date-fns/startOfWeek';
-import parseISO from 'date-fns/parseISO';
-import zhTW from 'date-fns/locale/zh-TW';
+import { zhTW } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Droplets, Calendar as CalendarIcon, Trash2, Edit2 } from 'lucide-react';
 import { PeriodCycle, SymptomLog } from '../types';
 
