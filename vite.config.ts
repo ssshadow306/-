@@ -1,23 +1,35 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Declare process manually to avoid "Cannot find name 'process'" error during build
+// since @types/node might be missing in the environment.
+declare const process: { 
+  env: { [key: string]: string | undefined }; 
+  cwd: () => string; 
+};
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Load env file based on `mode` in the current working directory.
-  // Using '.' prevents TypeScript errors with process.cwd()
   const env = loadEnv(mode, '.', '');
   
   // 優先讀取系統環境變數 (Netlify)，其次讀取 .env 檔案
-  // 這樣無論是在 Netlify UI 設定還是在 .env 檔案中設定都能抓到
-  const apiKey = process.env.API_KEY || env.API_KEY || '';
+  // 確保清除前後空白
+  const rawApiKey = process.env.API_KEY || env.API_KEY || '';
+  const apiKey = rawApiKey.trim();
 
-  // 在打包時印出 Log，方便在 Netlify Deploy Log 中確認是否成功抓到 Key
+  // 在打包時印出 Log (Netlify Deploy Log 可見)
   if (mode === 'production') {
+    console.log('------------------------------------------------');
+    console.log('[Vite Build] Environment Variable Check:');
     if (apiKey) {
-      console.log(`✅ [Vite Build] API Key injected successfully. (Length: ${apiKey.length})`);
+      console.log(`✅ API Key detected! Length: ${apiKey.length}`);
+      console.log(`ℹ️  Key starts with: ${apiKey.substring(0, 4)}...`);
     } else {
-      console.error(`⚠️ [Vite Build] API Key NOT found. Please check Netlify Environment Variables.`);
+      console.error('❌ API Key NOT found.');
+      console.error('Please check Netlify Site Settings > Environment variables > API_KEY');
     }
+    console.log('------------------------------------------------');
   }
 
   return {
