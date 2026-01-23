@@ -4,11 +4,6 @@ import { UserSettings, SymptomLog, PeriodCycle } from "../types";
 // Using the Flash model for quick UI responses
 const MODEL_NAME = 'gemini-3-flash-preview';
 
-// Helper to get API Key from storage or env
-const getApiKey = (): string | undefined => {
-  return localStorage.getItem('gemini_api_key') || process.env.API_KEY;
-};
-
 export const getAIAdvice = async (
   currentDate: Date,
   lastPeriod: PeriodCycle | undefined,
@@ -16,8 +11,11 @@ export const getAIAdvice = async (
   cycleDay: number,
   isPeriodToday: boolean
 ): Promise<string> => {
-  const apiKey = getApiKey();
-  if (!apiKey) return "請至「設定」頁面輸入 API Key 以獲取 AI 建議。";
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) {
+    console.error("API_KEY is not defined in environment variables.");
+    return "系統設定錯誤：未設定 API Key。";
+  }
 
   // Detailed status construction
   let statusContext = "";
@@ -64,10 +62,7 @@ export const getAIAdvice = async (
     return response.text || "保持心情愉快，多喝溫水喔！";
   } catch (error: any) {
     console.error("Error fetching advice:", error);
-    if (error.message?.includes('401') || error.message?.includes('403')) {
-      return "API Key 無效或過期，請檢查設定。";
-    }
-    return "無法連線到 AI 助理，請檢查網路或 API Key。";
+    return "無法連線到 AI 助理，請檢查網路。";
   }
 };
 
@@ -75,8 +70,8 @@ export const chatWithAI = async (
   history: { role: string; text: string }[],
   userMessage: string
 ): Promise<string> => {
-  const apiKey = getApiKey();
-  if (!apiKey) return "請至「設定」頁面輸入 API Key 以使用聊天功能。";
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) return "系統設定錯誤：未設定 API Key。";
 
   try {
     const ai = new GoogleGenAI({ apiKey });

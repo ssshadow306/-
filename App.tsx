@@ -5,7 +5,6 @@ import {
   Settings as SettingsIcon, 
   Bell, 
   Sparkles,
-  Key,
   CheckCircle2,
   AlertCircle
 } from 'lucide-react';
@@ -91,7 +90,6 @@ const App: React.FC = () => {
     targetDate: Date | null;
   }>({ isOpen: false, step: 1, action: null, targetDate: null });
 
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_api_key') || '');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [aiAdvice, setAiAdvice] = useState<string>('');
   const [loadingAdvice, setLoadingAdvice] = useState(false);
@@ -157,7 +155,7 @@ const App: React.FC = () => {
     };
     if (activeTab === AppTab.CALENDAR) fetchAdvice();
     return () => { isMounted = false; };
-  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday, apiKey]); 
+  }, [activeTab, currentCyclePeriod, cycleDay, isPeriodToday]); 
 
   // --- Handlers ---
   const handleDateSelect = (date: Date) => setSelectedDate(date);
@@ -262,16 +260,6 @@ const App: React.FC = () => {
     }
   };
 
-  const handleSaveApiKey = () => {
-    localStorage.setItem('gemini_api_key', apiKey);
-    window.location.reload();
-  };
-
-  const handleClearApiKey = () => {
-    localStorage.removeItem('gemini_api_key');
-    setApiKey('');
-  };
-
   // --- Render ---
   const renderContent = () => {
     switch (activeTab) {
@@ -321,16 +309,7 @@ const App: React.FC = () => {
         return (
           <div className="p-4 pb-24 animate-fade-in space-y-4">
              <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
-             <div className="bg-white rounded-2xl shadow-sm p-4 border border-rose-100">
-                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
-                  <Key size={18} className="text-rose-500" /> AI 功能設定
-                </h3>
-                <input type="text" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="輸入 API Key" className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm mb-3" />
-                <div className="flex gap-2">
-                   <button onClick={handleSaveApiKey} className="flex-1 bg-rose-500 text-white text-sm py-2 rounded-lg font-bold">儲存</button>
-                   <button onClick={handleClearApiKey} className="px-4 text-red-500 text-sm border border-red-200 rounded-lg">清除</button>
-                </div>
-             </div>
+             
              <div className="bg-white rounded-2xl shadow-sm p-4">
                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><SettingsIcon size={18} /> 週期設定</h3>
                <div className="space-y-4">
@@ -352,6 +331,11 @@ const App: React.FC = () => {
                    <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.notificationsEnabled ? 'left-7' : 'left-1'}`}></span>
                  </button>
                </div>
+             </div>
+             <div className="bg-white rounded-2xl shadow-sm p-4">
+                <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">關於</h3>
+                <p className="text-sm text-gray-500">LunaFlow v3.2</p>
+                <p className="text-xs text-gray-400 mt-1">資料僅存於本機。</p>
              </div>
           </div>
         );
