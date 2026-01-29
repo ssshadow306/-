@@ -9,19 +9,26 @@
   <!-- 1. 樣式庫 (Tailwind) -->
   <script src="https://cdn.tailwindcss.com"></script>
   
-  <!-- 2. 環境變數 Polyfill (確保 Google SDK 可運作) -->
+  <!-- 2. 環境變數 Polyfill (模擬後端環境變數配置) -->
   <script>
-    window.process = { env: { NODE_ENV: 'production' } };
+    window.process = { 
+      env: { 
+        NODE_ENV: 'production',
+        // 【重要】請在此處填入您的 API Key 以啟用 AI 功能
+        // 這種方式模擬了後端環境變數的注入，避免使用者在介面上手動輸入
+        API_KEY: '' 
+      } 
+    };
   </script>
 
-  <!-- 3. 核心程式庫 (改用 jsDelivr，比 unpkg 更穩定) -->
+  <!-- 3. 核心程式庫 -->
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
   
   <!-- Babel 編譯器 -->
   <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.10/babel.min.js"></script>
   
-  <!-- 日期處理庫 (CDNJS 對 UMD 支援較好) -->
+  <!-- 日期處理庫 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/date-fns.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/locale/zh-TW.min.js"></script>
 
@@ -40,7 +47,6 @@
     .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* 載入畫面 */
     #loading-screen {
       position: fixed; inset: 0; background: #fdf2f8; 
       display: flex; flex-direction: column; justify-content: center; align-items: center; 
@@ -51,7 +57,6 @@
 </head>
 <body class="bg-pink-50 text-gray-800 antialiased h-screen flex flex-col overflow-hidden">
   
-  <!-- 載入指示器 -->
   <div id="loading-screen">
     <div id="loading-content" class="flex flex-col items-center gap-4 transition-all duration-300">
       <div class="w-12 h-12 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin"></div>
@@ -59,7 +64,6 @@
       <p class="text-xs text-gray-400">正在啟動...</p>
     </div>
     
-    <!-- 錯誤訊息 (預設隱藏) -->
     <div id="error-content" class="hidden flex-col items-center gap-4 p-6 text-center animate-fade-in">
        <div class="w-16 h-16 bg-rose-100 rounded-full flex items-center justify-center text-rose-500 text-3xl">!</div>
        <h3 class="text-lg font-bold text-gray-700">載入失敗</h3>
@@ -72,10 +76,8 @@
 
   <div id="root" class="h-full flex flex-col opacity-0 transition-opacity duration-500"></div>
 
-  <!-- 應用程式邏輯 -->
   <script type="text/babel">
     try {
-      // --- 全域變數檢查 ---
       if (!window.React || !window.ReactDOM || !window.dateFns) {
         throw new Error("Core libraries failed to load");
       }
@@ -90,7 +92,6 @@
       
       const zhTW = window.dateFns.locale && window.dateFns.locale.zhTW ? window.dateFns.locale.zhTW : undefined;
 
-      // --- 圖標組件 (Inline SVG) ---
       const Icons = {
         ChevronLeft: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
         ChevronRight: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
@@ -111,21 +112,14 @@
         WifiOff: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M8.5 8.5A12.57 12.57 0 0 0 5 12.5"/><path d="M12 20a10 10 0 0 0 5.4-1.5"/><path d="M15.4 15.4a6 6 0 0 0-6.8 0"/></svg>
       };
 
-      // --- 設定與常數 ---
       const SYMPTOM_LIST = ['頭痛', '腹痛', '腰痠', '乳房脹痛', '疲勞', '長痘痘', '腹脹', '易怒', '焦慮', '失眠', '食慾大增', '噁心'];
       const MOOD_LIST = ['開心', '平靜', '煩躁', '難過', '疲憊', '充滿活力'];
       const AppTab = { CALENDAR: 'calendar', INSIGHTS: 'insights', CHAT: 'chat', SETTINGS: 'settings' };
 
-      // --- 服務層 ---
-      const getStoredApiKey = () => { try { return localStorage.getItem('gemini_api_key'); } catch(e) { return null; } };
-      const setStoredApiKey = (key) => { try { localStorage.setItem('gemini_api_key', key); } catch(e) {} };
-
-      // 動態載入 Google SDK (關鍵優化：避免阻塞)
       let aiModule = null;
       const loadAI = async () => {
           if (aiModule) return aiModule;
           try {
-              // 使用動態 Import，若失敗不影響主程式
               aiModule = await import('https://cdn.jsdelivr.net/npm/@google/genai@0.1.2/+esm');
               return aiModule;
           } catch (e) {
@@ -135,8 +129,9 @@
       };
 
       const getAIAdvice = async (currentDate, lastPeriod, symptomsToday, cycleDay, isPeriodToday) => {
-        const apiKey = getStoredApiKey();
-        if (!apiKey) return null;
+        // [修改] 直接使用 process.env.API_KEY，模擬後端配置
+        const apiKey = process.env.API_KEY;
+        if (!apiKey) return "請在程式碼中設定 API Key (模擬後端設定)。";
 
         try {
           const sdk = await loadAI();
@@ -171,8 +166,10 @@
       };
 
       const chatWithAI = async (history, userMessage) => {
-        const apiKey = getStoredApiKey();
-        if (!apiKey) return "請先至設定輸入 API Key。";
+        // [修改] 直接使用 process.env.API_KEY，模擬後端配置
+        const apiKey = process.env.API_KEY;
+        if (!apiKey) return "配置錯誤：找不到 API Key (請檢查 process.env)。";
+        
         try {
           const sdk = await loadAI();
           if (!sdk) return "無法載入 AI 組件，請檢查網路。";
@@ -192,11 +189,9 @@
           if (response.text) return response.text;
           return response.candidates?.[0]?.content?.parts?.[0]?.text || "我沒聽清楚...";
         } catch (error) {
-          return "連線錯誤，請檢查 API Key。";
+          return "連線錯誤，請檢查 API Key 配置。";
         }
       };
-
-      // --- 元件 ---
 
       const CalendarView = ({ periods, symptoms, selectedDate, onSelectDate, onPeriodToggle, predictedNextDate }) => {
         const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -206,6 +201,9 @@
           const end = endOfWeek(endOfMonth(currentMonth));
           return eachDayOfInterval({ start, end });
         }, [currentMonth]);
+
+        const nextMonth = () => setCurrentMonth(prev => addMonths(prev, 1));
+        const prevMonth = () => setCurrentMonth(prev => addMonths(prev, -1));
 
         const getDayStatus = (day) => {
           const dateStr = format(day, 'yyyy-MM-dd');
@@ -228,9 +226,9 @@
         return (
           <div className="bg-white rounded-3xl shadow-lg p-4 mb-6">
             <div className="flex justify-between items-center mb-4">
-              <button onClick={() => setCurrentMonth(addMonths(currentMonth, -1))} className="p-2 text-pink-500 hover:bg-pink-50 rounded-full"><Icons.ChevronLeft /></button>
-              <h2 className="text-xl font-bold text-gray-800">{format(currentMonth, 'yyyy年 MM月', { locale: zhTW })}</h2>
-              <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="p-2 text-pink-500 hover:bg-pink-50 rounded-full"><Icons.ChevronRight /></button>
+              <button onClick={prevMonth} className="p-2 text-pink-500 hover:bg-pink-50 rounded-full"><Icons.ChevronLeft /></button>
+              <h2 className="text-xl font-bold text-gray-800">{format(currentMonth, 'yyyy年 M月', { locale: zhTW })}</h2>
+              <button onClick={nextMonth} className="p-2 text-pink-500 hover:bg-pink-50 rounded-full"><Icons.ChevronRight /></button>
             </div>
             <div className="grid grid-cols-7 mb-2">
               {['日','一','二','三','四','五','六'].map(d => <div key={d} className="text-center text-xs text-gray-400 py-1 font-medium">{d}</div>)}
@@ -306,15 +304,19 @@
         );
       };
 
-      const ChatInterface = ({ messages, setMessages, hasKey, setTab }) => {
+      const ChatInterface = ({ messages, setMessages, setTab }) => {
         const [input, setInput] = useState('');
         const [isLoading, setIsLoading] = useState(false);
         const scrollRef = useRef(null);
+        // [修改] 使用 process.env.API_KEY 判斷是否有 Key
+        const hasKey = !!process.env.API_KEY;
+
         useEffect(() => { scrollRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, isLoading]);
+        
         const handleSend = async () => {
           if (!input.trim() || isLoading) return;
           if (!hasKey) {
-              setMessages(prev => [...prev, { id: Date.now().toString(), role: 'user', text: input }, { id: (Date.now()+1).toString(), role: 'model', text: "請先至「設定」頁面輸入 API Key 才能聊天喔！" }]);
+              setMessages(prev => [...prev, { id: Date.now().toString(), role: 'user', text: input }, { id: (Date.now()+1).toString(), role: 'model', text: "錯誤：未設定後端 API Key。請聯繫管理員或檢查環境變數。" }]);
               setInput(''); return;
           }
           const userMsg = { id: Date.now().toString(), role: 'user', text: input };
@@ -333,7 +335,7 @@
                 <div className="text-center text-gray-400 mt-10">
                   <div className="bg-white p-4 rounded-2xl shadow-sm inline-block max-w-xs">
                     <p className="mb-2">👋 嗨！我是 Luna。</p>
-                    {!hasKey && <button onClick={() => setTab(AppTab.SETTINGS)} className="mt-3 text-rose-500 underline text-xs">設定 API Key</button>}
+                    {!hasKey && <p className="mt-3 text-red-400 text-xs">⚠️ 系統未配置 API Key</p>}
                   </div>
                 </div>
               )}
@@ -358,9 +360,9 @@
         const [chatMessages, setChatMessages] = useState([]);
         const [aiAdvice, setAiAdvice] = useState('');
         const [loadingAdvice, setLoadingAdvice] = useState(false);
-        const [apiKey, setApiKey] = useState(getStoredApiKey() || '');
-        
-        // 確保介面渲染後移除 Loading 遮罩
+        // [修改] 移除 apiKey state，直接依賴全域配置
+        const apiKey = process.env.API_KEY;
+
         useEffect(() => {
           const loader = document.getElementById('loading-screen');
           const root = document.getElementById('root');
@@ -384,14 +386,15 @@
 
         useEffect(() => {
           if (activeTab === AppTab.CALENDAR) {
-            if (!apiKey) { setAiAdvice("記錄經期與身體狀況，讓我更了解妳！(離線模式)"); return; }
+            // [修改] 使用 process.env.API_KEY 檢查
+            if (!process.env.API_KEY) { setAiAdvice("請在程式碼中設定 API Key (模擬後端配置)"); return; }
             if (!aiAdvice) {
               setLoadingAdvice(true);
               const todayStr = format(new Date(), 'yyyy-MM-dd');
               getAIAdvice(new Date(), currentCyclePeriod, symptoms.find(s => s.date === todayStr), cycleDay, isPeriodToday).then(res => { if(res) setAiAdvice(res); setLoadingAdvice(false); });
             }
           }
-        }, [activeTab, apiKey]);
+        }, [activeTab]);
 
         const handlePeriodToggle = (date) => {
           const dateStr = format(date, 'yyyy-MM-dd');
@@ -415,8 +418,6 @@
            setSymptoms(newS);
         };
 
-        const saveKey = () => { setStoredApiKey(apiKey); alert("API Key 已儲存！"); window.location.reload(); };
-
         return (
           <div className="h-full flex flex-col">
             <main className="flex-1 overflow-y-auto no-scrollbar pt-4 px-4 pb-20">
@@ -427,7 +428,7 @@
                      <div className="relative z-10">
                        <div className="flex justify-between items-start">
                           <h1 className="text-sm font-medium opacity-90 mb-1">{currentCyclePeriod ? `週期第 ${cycleDay} 天` : '歡迎使用'}</h1>
-                          {!apiKey && <div className="flex items-center gap-1 bg-black/20 rounded-full px-2 py-0.5 text-[10px]"><Icons.WifiOff size={10} /> 離線模式</div>}
+                          {!process.env.API_KEY && <div className="flex items-center gap-1 bg-black/20 rounded-full px-2 py-0.5 text-[10px]"><Icons.WifiOff size={10} /> 未配置 Key</div>}
                        </div>
                        <div className="flex items-baseline gap-2 mb-4">
                           {daysUntil !== null ? <><span className="text-5xl font-bold">{daysUntil}</span><span className="text-lg">天後生理期</span></> : <span className="text-2xl font-bold">請記錄經期</span>}
@@ -442,7 +443,7 @@
                   <SymptomLogger selectedDate={selectedDate} currentLog={symptoms.find(s => s.date === format(selectedDate, 'yyyy-MM-dd'))} onUpdateLog={handleUpdateSymptom} />
                 </div>
               )}
-              {activeTab === AppTab.CHAT && <div className="h-full"><ChatInterface messages={chatMessages} setMessages={setChatMessages} hasKey={!!apiKey} setTab={setActiveTab} /></div>}
+              {activeTab === AppTab.CHAT && <div className="h-full"><ChatInterface messages={chatMessages} setMessages={setChatMessages} setTab={setActiveTab} /></div>}
               {activeTab === AppTab.SETTINGS && (
                 <div className="animate-fade-in space-y-4">
                    <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
@@ -453,19 +454,11 @@
                        <div className="flex justify-between items-center"><label>經期長度 (天)</label><input type="number" value={settings.periodLength} onChange={e => setSettings({...settings, periodLength: parseInt(e.target.value)||7})} className="w-16 bg-gray-50 border rounded p-1 text-center"/></div>
                      </div>
                    </div>
-                   <div className="bg-white rounded-2xl shadow-sm p-4">
-                      <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Icons.Key size={18} /> AI 功能設定</h3>
-                      <p className="text-xs text-gray-500 mb-2">輸入 Google Gemini API Key 以啟用 AI。</p>
-                      <input type="text" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="(選填) 輸入 API Key" className="w-full bg-gray-50 border p-2 rounded-lg mb-2 text-sm" />
-                      <div className="flex gap-2">
-                         <button onClick={saveKey} className="flex-1 bg-rose-500 text-white text-sm py-2 rounded-lg">儲存 Key</button>
-                         <button onClick={() => { localStorage.removeItem('gemini_api_key'); window.location.reload(); }} className="px-3 text-red-500 text-sm border border-red-200 rounded-lg">清除</button>
-                      </div>
-                   </div>
+                   {/* [修改] 移除了手動輸入 API Key 的區塊 */}
                    <div className="bg-white rounded-2xl shadow-sm p-4">
                       <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Icons.Info size={18} /> 關於</h3>
-                      <p className="text-sm text-gray-500">LunaFlow v3.1 (JsDelivr 穩定版)</p>
-                      <p className="text-xs text-gray-400 mt-1">無需安裝，資料僅存於本機。</p>
+                      <p className="text-sm text-gray-500">LunaFlow v3.2 (Backend Config)</p>
+                      <p className="text-xs text-gray-400 mt-1">API Key 由後端環境變數管理。</p>
                    </div>
                 </div>
               )}
@@ -491,7 +484,6 @@
 
     } catch (err) {
       console.error(err);
-      // 顯示詳細錯誤，方便除錯
       document.getElementById('loading-content').style.display = 'none';
       const errEl = document.getElementById('error-content');
       errEl.classList.remove('hidden');
@@ -499,7 +491,6 @@
     }
   </script>
 
-  <!-- 5秒後若畫面仍未載入，強制顯示錯誤 -->
   <script>
     setTimeout(function() {
       var root = document.getElementById('root');
