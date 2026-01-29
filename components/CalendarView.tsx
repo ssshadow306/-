@@ -7,13 +7,14 @@ import {
   isSameMonth, 
   isSameDay, 
   addDays,
+  addMonths,
   isWithinInterval,
-  differenceInDays
+  differenceInDays,
+  startOfMonth,
+  startOfWeek,
+  parseISO
 } from 'date-fns';
-import startOfMonth from 'date-fns/startOfMonth';
-import startOfWeek from 'date-fns/startOfWeek';
-import parseISO from 'date-fns/parseISO';
-import zhTW from 'date-fns/locale/zh-TW';
+import { zhTW } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Droplets, Calendar as CalendarIcon, Trash2, Edit2 } from 'lucide-react';
 import { PeriodCycle, SymptomLog } from '../types';
 
@@ -45,14 +46,14 @@ const CalendarView: React.FC<CalendarViewProps> = ({
     return eachDayOfInterval({ start: startDate, end: endDate });
   }, [currentMonth]);
 
-  const nextMonth = () => setCurrentMonth(addDays(currentMonth, 32));
-  const prevMonth = () => setCurrentMonth(addDays(currentMonth, -32));
+  // 使用 addMonths 函數來準確切換月份，解決 2 月份被跳過的問題
+  const nextMonth = () => setCurrentMonth(prev => addMonths(prev, 1));
+  const prevMonth = () => setCurrentMonth(prev => addMonths(prev, -1));
 
   const getDayStatus = (day: Date) => {
     const dateStr = format(day, 'yyyy-MM-dd');
     
     // Find specifically if this day is a START date of a period
-    // Use string comparison to match App.tsx logic exactly
     const isStartDate = periods.some(p => p.startDate === dateStr);
 
     // Check if in recorded period (any day)
@@ -104,13 +105,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({
     <div className="w-full bg-white rounded-3xl shadow-lg p-4 mb-6">
       {/* Header */}
       <div className="flex justify-between items-center mb-4">
-        <button onClick={prevMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors">
+        <button onClick={prevMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors active:scale-95">
           <ChevronLeft size={24} />
         </button>
         <h2 className="text-xl font-bold text-gray-800">
-          {format(currentMonth, 'yyyy年 MM月', { locale: zhTW })}
+          {format(currentMonth, 'yyyy年 M月', { locale: zhTW })}
         </h2>
-        <button onClick={nextMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors">
+        <button onClick={nextMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors active:scale-95">
           <ChevronRight size={24} />
         </button>
       </div>
