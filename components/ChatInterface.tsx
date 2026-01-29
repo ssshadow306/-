@@ -33,7 +33,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages }) 
     setInput('');
     setIsLoading(true);
 
-    // Convert history for API (although local logic might not use history deeply, we keep the signature)
+    // Convert history for API
     const history = messages.map(m => ({ role: m.role, text: m.text }));
     
     const responseText = await chatWithAI(history, userMsg.text);
@@ -65,7 +65,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, setMessages }) 
         {messages.length === 0 && (
           <div className="text-center text-gray-400 mt-10">
             <p>你好！我是 Luna。</p>
-            <p>即使沒有網路，我也會陪著妳喔！</p>
+            <p>有什麼我可以幫妳的嗎？</p>
           </div>
         )}
         {messages.map(msg => (
