@@ -9,19 +9,7 @@
   <!-- 1. 樣式庫 (Tailwind) -->
   <script src="https://cdn.tailwindcss.com"></script>
   
-  <!-- 2. 環境變數 Polyfill (模擬後端環境變數配置) -->
-  <script>
-    window.process = { 
-      env: { 
-        NODE_ENV: 'production',
-        // 【重要】請在此處填入您的 API Key 以啟用 AI 功能
-        // 這種方式模擬了後端環境變數的注入，避免使用者在介面上手動輸入
-        API_KEY: '' 
-      } 
-    };
-  </script>
-
-  <!-- 3. 核心程式庫 -->
+  <!-- 2. 核心程式庫 -->
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
   
@@ -116,81 +104,80 @@
       const MOOD_LIST = ['開心', '平靜', '煩躁', '難過', '疲憊', '充滿活力'];
       const AppTab = { CALENDAR: 'calendar', INSIGHTS: 'insights', CHAT: 'chat', SETTINGS: 'settings' };
 
-      let aiModule = null;
-      const loadAI = async () => {
-          if (aiModule) return aiModule;
-          try {
-              aiModule = await import('https://cdn.jsdelivr.net/npm/@google/genai@0.1.2/+esm');
-              return aiModule;
-          } catch (e) {
-              console.error("AI SDK Load Failed", e);
-              return null;
-          }
+      // 離線資料庫
+      const ADVICE_DATABASE = {
+        period_start: [
+          "經期剛開始，請多休息，保持腹部溫暖，可以喝點黑糖薑茶舒緩不適。",
+          "這幾天可能會感到比較疲憊，記得早點睡覺，不要太勉強自己喔。",
+          "經血量較多時，記得勤換衛生棉，避免感染，也能讓心情清爽一些。"
+        ],
+        period_end: [
+          "經期快結束了，氣色會越來越好，可以開始規劃一些輕量運動囉。",
+          "經期尾聲，記得多補充含鐵質的食物，像是菠菜、紅肉或葡萄。"
+        ],
+        follicular: [ 
+          "濾泡期是妳精神最好的時候！適合嘗試新事物或進行高強度運動。",
+          "皮膚狀況最穩定的時期，趁現在好好保養，妝容也會特別服貼喔！"
+        ],
+        ovulation: [ 
+          "排卵期魅力值爆表！這幾天妳可能會覺得自己特別有吸引力。",
+          "如果感到腹部微痛或分泌物增加，是排卵期的正常現象，不用太擔心。"
+        ],
+        luteal: [ 
+          "黃體期容易水腫或情緒起伏，飲食建議清淡，少吃太鹹的食物。",
+          "如果感到焦慮或易怒，給自己多一點空間，做些讓自己放鬆的事。"
+        ],
+        symptoms: {
+          headache: "頭痛時請多喝溫水，避免長時間看螢幕，適度按摩太陽穴。",
+          cramps: "腹痛不適可以熱敷，或採取嬰兒式蜷曲側臥，放鬆腹部肌肉。",
+          acne: "生理痘別去擠它，做好清潔保濕，保持枕頭套乾淨最重要。",
+          fatigue: "身體在發出休息訊號了，今晚就早點睡吧，別熬夜追劇囉。",
+          mood: "情緒低落沒關係的，給自己一個擁抱，喝杯熱可可轉換心情。"
+        }
       };
 
       const getAIAdvice = async (currentDate, lastPeriod, symptomsToday, cycleDay, isPeriodToday) => {
-        // [修改] 直接使用 process.env.API_KEY，模擬後端配置
-        const apiKey = process.env.API_KEY;
-        if (!apiKey) return "請在程式碼中設定 API Key (模擬後端設定)。";
+        // 模擬思考時間
+        await new Promise(r => setTimeout(r, 600));
 
-        try {
-          const sdk = await loadAI();
-          if (!sdk) return "無法連線到 AI 服務。";
+        if (symptomsToday) {
+          const s = symptomsToday.symptoms || [];
+          const m = symptomsToday.mood || [];
+          if (s.includes('頭痛')) return ADVICE_DATABASE.symptoms.headache;
+          if (s.includes('腹痛') || s.includes('腰痠')) return ADVICE_DATABASE.symptoms.cramps;
+          if (s.includes('長痘痘')) return ADVICE_DATABASE.symptoms.acne;
+          if (s.includes('疲勞') || s.includes('失眠')) return ADVICE_DATABASE.symptoms.fatigue;
+          if (m.includes('煩躁') || m.includes('難過') || m.includes('焦慮')) return ADVICE_DATABASE.symptoms.mood;
+        }
 
-          const { GoogleGenAI } = sdk;
-          const ai = new GoogleGenAI({ apiKey });
-          let statusContext = isPeriodToday 
-            ? `今天是經期的第 ${cycleDay} 天。使用者正在流血中。`
-            : `今天是生理週期的第 ${cycleDay} 天（非經期）。`;
+        const getRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-          let prompt = `你是一位專業、溫柔的女性健康助理。${statusContext}`;
-          if (symptomsToday) {
-            const sList = symptomsToday.symptoms?.join(', ') || '';
-            const mList = symptomsToday.mood?.join(', ') || '';
-            if (sList || mList) prompt += ` 紀錄：${sList} ${mList}。`;
-          }
-          prompt += ` 請根據「${statusContext}」給予60字內溫馨建議，像閨蜜一樣，不要Markdown。`;
-
-          const response = await ai.models.generateContent({
-            model: 'gemini-1.5-flash',
-            contents: { parts: [{ text: prompt }] },
-          });
-          
-          if (response.response?.text) return typeof response.response.text === 'function' ? response.response.text() : response.response.text;
-          if (response.text) return response.text;
-          return response.candidates?.[0]?.content?.parts?.[0]?.text || "多喝溫水，好好休息！";
-        } catch (error) {
-          console.error(error);
-          return "暫時無法取得建議。";
+        if (isPeriodToday) {
+          if (cycleDay <= 3) return getRandom(ADVICE_DATABASE.period_start);
+          return getRandom(ADVICE_DATABASE.period_end);
+        } else {
+          if (cycleDay <= 13) return getRandom(ADVICE_DATABASE.follicular);
+          if (cycleDay <= 16) return getRandom(ADVICE_DATABASE.ovulation);
+          return getRandom(ADVICE_DATABASE.luteal);
         }
       };
 
       const chatWithAI = async (history, userMessage) => {
-        // [修改] 直接使用 process.env.API_KEY，模擬後端配置
-        const apiKey = process.env.API_KEY;
-        if (!apiKey) return "配置錯誤：找不到 API Key (請檢查 process.env)。";
+        // 模擬網路延遲
+        await new Promise(r => setTimeout(r, 800));
         
-        try {
-          const sdk = await loadAI();
-          if (!sdk) return "無法載入 AI 組件，請檢查網路。";
-          
-          const { GoogleGenAI } = sdk;
-          const ai = new GoogleGenAI({ apiKey });
-          let prompt = `你是一位名為 'Luna' 的女性生理期助手。繁體中文，簡短(100字內)。\n\n`;
-          history.forEach(h => { prompt += `${h.role === 'user' ? '妳' : 'Luna'}: ${h.text}\n`; });
-          prompt += `妳: ${userMessage}\nLuna:`;
-          
-          const response = await ai.models.generateContent({ 
-              model: 'gemini-1.5-flash', 
-              contents: { parts: [{ text: prompt }] } 
-          });
-          
-          if (response.response?.text) return typeof response.response.text === 'function' ? response.response.text() : response.response.text;
-          if (response.text) return response.text;
-          return response.candidates?.[0]?.content?.parts?.[0]?.text || "我沒聽清楚...";
-        } catch (error) {
-          return "連線錯誤，請檢查 API Key 配置。";
-        }
+        const msg = userMessage.toLowerCase();
+        
+        if (msg.includes('痛') || msg.includes('不舒服')) return "抱歉聽到妳不舒服。如果是經痛，試試熱敷、喝溫熱的黑糖薑茶，或者做些緩和的瑜伽伸展。如果疼痛非常劇烈且持續，建議諮詢醫生喔。";
+        if (msg.includes('懷孕') || msg.includes('寶寶') || msg.includes('有了')) return "LunaFlow 主要是經期紀錄工具。如果有懷孕的疑慮，建議直接使用驗孕棒或至婦產科檢查，這是最準確的方式喔！";
+        if (msg.includes('晚') || msg.includes('沒來') || msg.includes('延遲')) return "經期延遲可能與壓力、作息、飲食或荷爾蒙變化有關。如果超過 7 天沒來，建議可以驗孕或看醫生檢查一下。";
+        if (msg.includes('吃') || msg.includes('飲食') || msg.includes('餓')) return "經期建議多吃溫熱食物、含鐵質的紅肉或深綠色蔬菜。避免冰品、咖啡因和太鹹的食物，以免加重水腫或不適。";
+        if (msg.includes('運動')) return "經期前幾天量多時建議多休息，之後可以做瑜伽或快走。非經期時，高強度運動可以幫助代謝，讓氣色更好喔！";
+        if (msg.includes('你好') || msg.includes('嗨')) return "妳好呀！我是 Luna，妳的貼身健康小幫手。今天身體還好嗎？";
+        if (msg.includes('謝謝')) return "不客氣！希望能幫到妳，隨時都可以來找我聊天，我會一直陪著妳。";
+        if (msg.includes('心情') || msg.includes('難過') || msg.includes('想哭')) return "摸摸頭～荷爾蒙變化會影響情緒，這不是妳的錯。試著深呼吸，做點讓自己開心的事，或者什麼都不做，發發呆也好。";
+        
+        return "我是 LunaFlow 的離線助手。雖然我不能像真人一樣對話，但我會根據妳的紀錄提供建議。如果有具體醫療問題，請記得諮詢專業醫師喔！";
       };
 
       const CalendarView = ({ periods, symptoms, selectedDate, onSelectDate, onPeriodToggle, predictedNextDate }) => {
@@ -308,19 +295,14 @@
         const [input, setInput] = useState('');
         const [isLoading, setIsLoading] = useState(false);
         const scrollRef = useRef(null);
-        // [修改] 使用 process.env.API_KEY 判斷是否有 Key
-        const hasKey = !!process.env.API_KEY;
 
         useEffect(() => { scrollRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, isLoading]);
         
         const handleSend = async () => {
           if (!input.trim() || isLoading) return;
-          if (!hasKey) {
-              setMessages(prev => [...prev, { id: Date.now().toString(), role: 'user', text: input }, { id: (Date.now()+1).toString(), role: 'model', text: "錯誤：未設定後端 API Key。請聯繫管理員或檢查環境變數。" }]);
-              setInput(''); return;
-          }
           const userMsg = { id: Date.now().toString(), role: 'user', text: input };
           setMessages(prev => [...prev, userMsg]); setInput(''); setIsLoading(true);
+          
           const responseText = await chatWithAI(messages.map(m => ({ role: m.role, text: m.text })), userMsg.text);
           setMessages(prev => [...prev, { id: (Date.now()+1).toString(), role: 'model', text: responseText }]); setIsLoading(false);
         };
@@ -335,7 +317,7 @@
                 <div className="text-center text-gray-400 mt-10">
                   <div className="bg-white p-4 rounded-2xl shadow-sm inline-block max-w-xs">
                     <p className="mb-2">👋 嗨！我是 Luna。</p>
-                    {!hasKey && <p className="mt-3 text-red-400 text-xs">⚠️ 系統未配置 API Key</p>}
+                    <p className="text-xs">我可以回答妳關於生理期的問題，或是陪妳聊聊天喔！(離線模式)</p>
                   </div>
                 </div>
               )}
@@ -360,8 +342,6 @@
         const [chatMessages, setChatMessages] = useState([]);
         const [aiAdvice, setAiAdvice] = useState('');
         const [loadingAdvice, setLoadingAdvice] = useState(false);
-        // [修改] 移除 apiKey state，直接依賴全域配置
-        const apiKey = process.env.API_KEY;
 
         useEffect(() => {
           const loader = document.getElementById('loading-screen');
@@ -386,8 +366,6 @@
 
         useEffect(() => {
           if (activeTab === AppTab.CALENDAR) {
-            // [修改] 使用 process.env.API_KEY 檢查
-            if (!process.env.API_KEY) { setAiAdvice("請在程式碼中設定 API Key (模擬後端配置)"); return; }
             if (!aiAdvice) {
               setLoadingAdvice(true);
               const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -428,7 +406,6 @@
                      <div className="relative z-10">
                        <div className="flex justify-between items-start">
                           <h1 className="text-sm font-medium opacity-90 mb-1">{currentCyclePeriod ? `週期第 ${cycleDay} 天` : '歡迎使用'}</h1>
-                          {!process.env.API_KEY && <div className="flex items-center gap-1 bg-black/20 rounded-full px-2 py-0.5 text-[10px]"><Icons.WifiOff size={10} /> 未配置 Key</div>}
                        </div>
                        <div className="flex items-baseline gap-2 mb-4">
                           {daysUntil !== null ? <><span className="text-5xl font-bold">{daysUntil}</span><span className="text-lg">天後生理期</span></> : <span className="text-2xl font-bold">請記錄經期</span>}
@@ -454,11 +431,10 @@
                        <div className="flex justify-between items-center"><label>經期長度 (天)</label><input type="number" value={settings.periodLength} onChange={e => setSettings({...settings, periodLength: parseInt(e.target.value)||7})} className="w-16 bg-gray-50 border rounded p-1 text-center"/></div>
                      </div>
                    </div>
-                   {/* [修改] 移除了手動輸入 API Key 的區塊 */}
                    <div className="bg-white rounded-2xl shadow-sm p-4">
                       <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Icons.Info size={18} /> 關於</h3>
-                      <p className="text-sm text-gray-500">LunaFlow v3.2 (Backend Config)</p>
-                      <p className="text-xs text-gray-400 mt-1">API Key 由後端環境變數管理。</p>
+                      <p className="text-sm text-gray-500">LunaFlow v4.0 (Offline Mode)</p>
+                      <p className="text-xs text-gray-400 mt-1">本應用程式採離線運作，資料僅儲存於您的裝置中。</p>
                    </div>
                 </div>
               )}
