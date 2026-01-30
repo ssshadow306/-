@@ -80,7 +80,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({
   let actionButtonConfig = {
     text: "紀錄經期開始",
     subText: "點擊按鈕標記此日為第一天",
-    colorClass: "bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 shadow-rose-200",
+    colorClass: "bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 shadow-rose-200 animate-pulse-slow",
     icon: <Droplets size={18} />
   };
 
@@ -192,14 +192,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({
 
       {/* Action Area - Enhanced */}
       <div className="border-t border-gray-100 pt-5 animate-fade-in">
-         <div className="flex justify-between items-center bg-gray-50 rounded-2xl p-4 transition-all hover:bg-gray-100 group">
+         <div className="flex justify-between items-center bg-gray-50 rounded-2xl p-4 transition-all hover:bg-gray-100 group cursor-pointer" onClick={() => onPeriodToggle(selectedDate)}>
             <div className="flex flex-col">
               <span className="text-xs text-gray-500 font-medium mb-0.5">選中日期</span>
               <span className="text-lg font-bold text-gray-800">{format(selectedDate, 'M月d日', {locale: zhTW})}</span>
               <span className="text-[10px] text-gray-400 mt-1 transition-colors group-hover:text-gray-500">{actionButtonConfig.subText}</span>
             </div>
             <button 
-              onClick={() => onPeriodToggle(selectedDate)}
               className={`flex items-center gap-2 px-5 py-3 text-white rounded-xl text-sm font-bold shadow-lg transition-all transform active:scale-95 hover:shadow-xl ${actionButtonConfig.colorClass}`}
             >
               {actionButtonConfig.icon}
@@ -207,6 +206,15 @@ const CalendarView: React.FC<CalendarViewProps> = ({
             </button>
          </div>
       </div>
+      <style>{`
+        @keyframes pulse-slow {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.02); opacity: 0.95; }
+        }
+        .animate-pulse-slow {
+          animation: pulse-slow 2s infinite ease-in-out;
+        }
+      `}</style>
     </div>
   );
 };
