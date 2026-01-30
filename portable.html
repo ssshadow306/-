@@ -4,82 +4,117 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#fdf2f8" />
+  <meta name="description" content="LunaFlow - 專為女性設計的智慧生理期紀錄助手" />
   <title>LunaFlow - 智能生理期助手</title>
   
-  <!-- 1. 樣式庫 (Tailwind) -->
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   
-  <!-- 2. 環境變數 Polyfill (模擬後端環境變數配置) -->
+  <!-- React & DOM -->
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel for JSX -->
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.10/babel.min.js"></script>
+  
+  <!-- date-fns -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/date-fns.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/locale/zh-TW.min.js"></script>
+
+  <!-- Google GenAI SDK Setup -->
+  <script type="importmap">
+    {
+      "imports": {
+        "@google/genai": "https://esm.sh/@google/genai@0.1.2"
+      }
+    }
+  </script>
+  <script type="module">
+    import { GoogleGenAI } from "@google/genai";
+    window.GoogleGenAI = GoogleGenAI;
+  </script>
+
+  <!-- CONFIGURATION -->
   <script>
+    // 【請在此處貼上您的 API KEY】
+    // 為了讓您的朋友也能使用 AI 功能，請在下方引號中填入您的 Key
+    // 範例: API_KEY: 'AIzaSySomething...'
+    const CONFIG = {
+      API_KEY: '' 
+    };
+
+    // Polyfill process.env for compatibility
     window.process = { 
       env: { 
         NODE_ENV: 'production',
-        // 【重要】請在此處填入您的 API Key 以啟用 AI 功能
-        // 這種方式模擬了後端環境變數的注入，避免使用者在介面上手動輸入
-        API_KEY: '' 
+        API_KEY: CONFIG.API_KEY
       } 
     };
   </script>
 
-  <!-- 3. 核心程式庫 -->
-  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-  
-  <!-- Babel 編譯器 -->
-  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.10/babel.min.js"></script>
-  
-  <!-- 日期處理庫 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/date-fns.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/locale/zh-TW.min.js"></script>
-
   <style>
+    /* Mobile Optimizations */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     
     body { 
       -webkit-tap-highlight-color: transparent; 
       background-color: #fdf2f8; 
-      overscroll-behavior-y: none;
+      overscroll-behavior-y: none; /* Prevent pull-to-refresh */
       padding-bottom: env(safe-area-inset-bottom);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
     
-    .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    /* Animations */
+    .animate-fade-in { animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    @keyframes pulse-slow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.02); opacity: 0.95; }
+    }
+    .animate-pulse-slow { animation: pulse-slow 2s infinite ease-in-out; }
 
+    /* Loading Screen */
     #loading-screen {
       position: fixed; inset: 0; background: #fdf2f8; 
       display: flex; flex-direction: column; justify-content: center; align-items: center; 
-      z-index: 9999; transition: opacity 0.4s;
+      z-index: 9999; transition: opacity 0.5s ease-out;
     }
-    .hidden { display: none !important; }
+    .hidden { opacity: 0; pointer-events: none; }
   </style>
 </head>
-<body class="bg-pink-50 text-gray-800 antialiased h-screen flex flex-col overflow-hidden">
+<body class="bg-pink-50 text-gray-800 antialiased h-[100dvh] flex flex-col overflow-hidden">
   
+  <!-- Loading Screen -->
   <div id="loading-screen">
-    <div id="loading-content" class="flex flex-col items-center gap-4 transition-all duration-300">
-      <div class="w-12 h-12 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin"></div>
-      <p class="text-rose-500 font-bold tracking-widest text-sm">LUNA FLOW</p>
-      <p class="text-xs text-gray-400">正在啟動...</p>
+    <div id="loading-content" class="flex flex-col items-center gap-4">
+      <div class="relative">
+        <div class="w-16 h-16 border-4 border-rose-100 rounded-full"></div>
+        <div class="absolute top-0 left-0 w-16 h-16 border-4 border-rose-500 rounded-full animate-spin border-t-transparent"></div>
+      </div>
+      <div class="text-center mt-2">
+        <p class="text-rose-500 font-bold tracking-[0.2em] text-sm">LUNA FLOW</p>
+        <p class="text-xs text-gray-400 mt-1">智能生理期助手</p>
+      </div>
     </div>
     
-    <div id="error-content" class="hidden flex-col items-center gap-4 p-6 text-center animate-fade-in">
-       <div class="w-16 h-16 bg-rose-100 rounded-full flex items-center justify-center text-rose-500 text-3xl">!</div>
-       <h3 class="text-lg font-bold text-gray-700">載入失敗</h3>
-       <p class="text-sm text-gray-500 max-w-[200px]">無法載入必要元件，請檢查您的網路連線。</p>
-       <button onclick="location.reload()" class="bg-rose-500 text-white px-6 py-2 rounded-full font-bold shadow-lg active:scale-95 transition-transform mt-2">
+    <div id="error-content" class="hidden flex-col items-center gap-4 p-6 text-center animate-fade-in absolute">
+       <div class="w-16 h-16 bg-rose-100 rounded-full flex items-center justify-center text-rose-500 text-3xl mb-2">!</div>
+       <h3 class="text-lg font-bold text-gray-700">啟動發生錯誤</h3>
+       <p class="text-sm text-gray-500 max-w-[240px] leading-relaxed" id="error-msg">無法載入必要元件</p>
+       <button onclick="location.reload()" class="bg-rose-500 text-white px-8 py-3 rounded-2xl font-bold shadow-lg shadow-rose-200 active:scale-95 transition-transform mt-4">
          重新整理
        </button>
     </div>
   </div>
 
-  <div id="root" class="h-full flex flex-col opacity-0 transition-opacity duration-500"></div>
+  <div id="root" class="h-full flex flex-col opacity-0 transition-opacity duration-700"></div>
 
   <script type="text/babel">
     try {
       if (!window.React || !window.ReactDOM || !window.dateFns) {
-        throw new Error("Core libraries failed to load");
+        throw new Error("核心程式庫載入失敗，請檢查網路連線。");
       }
 
       const { useState, useEffect, useMemo, useRef } = React;
@@ -92,6 +127,7 @@
       
       const zhTW = window.dateFns.locale && window.dateFns.locale.zhTW ? window.dateFns.locale.zhTW : undefined;
 
+      // --- Icons (SVG) ---
       const Icons = {
         ChevronLeft: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
         ChevronRight: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
@@ -109,89 +145,77 @@
         Sparkles: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M9 3v4"/><path d="M3 5h4"/><path d="M3 9h4"/></svg>,
         Key: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>,
         Info: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>,
-        WifiOff: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M8.5 8.5A12.57 12.57 0 0 0 5 12.5"/><path d="M12 20a10 10 0 0 0 5.4-1.5"/><path d="M15.4 15.4a6 6 0 0 0-6.8 0"/></svg>
+        WifiOff: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M8.5 8.5A12.57 12.57 0 0 0 5 12.5"/><path d="M12 20a10 10 0 0 0 5.4-1.5"/><path d="M15.4 15.4a6 6 0 0 0-6.8 0"/></svg>,
+        AlertCircle: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
       };
 
+      // --- Constants ---
       const SYMPTOM_LIST = ['頭痛', '腹痛', '腰痠', '乳房脹痛', '疲勞', '長痘痘', '腹脹', '易怒', '焦慮', '失眠', '食慾大增', '噁心'];
       const MOOD_LIST = ['開心', '平靜', '煩躁', '難過', '疲憊', '充滿活力'];
       const AppTab = { CALENDAR: 'calendar', INSIGHTS: 'insights', CHAT: 'chat', SETTINGS: 'settings' };
+      const SYSTEM_INSTRUCTION = `妳是 Luna，一位溫柔、專業且貼心的女性生理期健康助理。妳的語氣應該像閨蜜一樣親切，同時具備專業的健康知識。回答請簡短、溫暖 (約 50-100 字)，並給予具體的建議。請使用繁體中文 (台灣) 回答。`;
 
-      let aiModule = null;
-      const loadAI = async () => {
-          if (aiModule) return aiModule;
-          try {
-              aiModule = await import('https://cdn.jsdelivr.net/npm/@google/genai@0.1.2/+esm');
-              return aiModule;
-          } catch (e) {
-              console.error("AI SDK Load Failed", e);
-              return null;
-          }
-      };
-
+      // --- AI Service ---
       const getAIAdvice = async (currentDate, lastPeriod, symptomsToday, cycleDay, isPeriodToday) => {
-        // [修改] 直接使用 process.env.API_KEY，模擬後端配置
         const apiKey = process.env.API_KEY;
-        if (!apiKey) return "請在程式碼中設定 API Key (模擬後端設定)。";
+        if (!apiKey) return "請在程式碼上方填入 API Key 以啟用 AI 功能。";
+        if (!window.GoogleGenAI) return "正在初始化 AI 服務...";
 
         try {
-          const sdk = await loadAI();
-          if (!sdk) return "無法連線到 AI 服務。";
-
-          const { GoogleGenAI } = sdk;
+          const { GoogleGenAI } = window.GoogleGenAI;
           const ai = new GoogleGenAI({ apiKey });
-          let statusContext = isPeriodToday 
-            ? `今天是經期的第 ${cycleDay} 天。使用者正在流血中。`
-            : `今天是生理週期的第 ${cycleDay} 天（非經期）。`;
-
-          let prompt = `你是一位專業、溫柔的女性健康助理。${statusContext}`;
-          if (symptomsToday) {
-            const sList = symptomsToday.symptoms?.join(', ') || '';
-            const mList = symptomsToday.mood?.join(', ') || '';
-            if (sList || mList) prompt += ` 紀錄：${sList} ${mList}。`;
-          }
-          prompt += ` 請根據「${statusContext}」給予60字內溫馨建議，像閨蜜一樣，不要Markdown。`;
+          
+          const symptomText = symptomsToday && (symptomsToday.symptoms.length > 0 || symptomsToday.mood.length > 0)
+            ? `今日症狀: ${symptomsToday.symptoms.join(', ')}。心情: ${symptomsToday.mood.join(', ')}。`
+            : '今日目前無特別症狀記錄。';
+          const statusText = isPeriodToday
+            ? `目前是生理期第 ${cycleDay} 天。`
+            : `目前是非生理期，週期第 ${cycleDay} 天。`;
+          
+          const prompt = `請根據以下使用者的狀態，給予一句溫暖的健康叮嚀：${statusText} ${symptomText} 請根據週期階段給予合適的飲食或作息建議。`;
 
           const response = await ai.models.generateContent({
-            model: 'gemini-1.5-flash',
-            contents: { parts: [{ text: prompt }] },
+            model: 'gemini-3-flash-preview',
+            contents: prompt,
+            config: { systemInstruction: SYSTEM_INSTRUCTION, temperature: 0.7 }
           });
           
-          if (response.response?.text) return typeof response.response.text === 'function' ? response.response.text() : response.response.text;
-          if (response.text) return response.text;
-          return response.candidates?.[0]?.content?.parts?.[0]?.text || "多喝溫水，好好休息！";
+          return response.text || "保持好心情，多喝水，愛自己多一點！";
         } catch (error) {
-          console.error(error);
-          return "暫時無法取得建議。";
+          console.error("AI Advice Error:", error);
+          return "連線似乎有點問題，請稍後再試。";
         }
       };
 
       const chatWithAI = async (history, userMessage) => {
-        // [修改] 直接使用 process.env.API_KEY，模擬後端配置
         const apiKey = process.env.API_KEY;
-        if (!apiKey) return "配置錯誤：找不到 API Key (請檢查 process.env)。";
+        if (!apiKey) return "請在檔案原始碼中設定 API Key。";
+        if (!window.GoogleGenAI) return "AI 服務載入中...";
         
         try {
-          const sdk = await loadAI();
-          if (!sdk) return "無法載入 AI 組件，請檢查網路。";
-          
-          const { GoogleGenAI } = sdk;
+          const { GoogleGenAI } = window.GoogleGenAI;
           const ai = new GoogleGenAI({ apiKey });
-          let prompt = `你是一位名為 'Luna' 的女性生理期助手。繁體中文，簡短(100字內)。\n\n`;
-          history.forEach(h => { prompt += `${h.role === 'user' ? '妳' : 'Luna'}: ${h.text}\n`; });
-          prompt += `妳: ${userMessage}\nLuna:`;
           
-          const response = await ai.models.generateContent({ 
-              model: 'gemini-1.5-flash', 
-              contents: { parts: [{ text: prompt }] } 
+          const geminiHistory = history.map(msg => ({
+            role: msg.role === 'model' ? 'model' : 'user',
+            parts: [{ text: msg.text }]
+          }));
+
+          const chat = ai.chats.create({
+            model: 'gemini-3-flash-preview',
+            config: { systemInstruction: SYSTEM_INSTRUCTION },
+            history: geminiHistory
           });
-          
-          if (response.response?.text) return typeof response.response.text === 'function' ? response.response.text() : response.response.text;
-          if (response.text) return response.text;
-          return response.candidates?.[0]?.content?.parts?.[0]?.text || "我沒聽清楚...";
+
+          const result = await chat.sendMessage({ message: userMessage });
+          return result.text || "抱歉，我現在有點累，請稍後再試。";
         } catch (error) {
-          return "連線錯誤，請檢查 API Key 配置。";
+          console.error("Chat Error:", error);
+          return "連線錯誤，請檢查網路或 API Key 設定。";
         }
       };
+
+      // --- Components ---
 
       const CalendarView = ({ periods, symptoms, selectedDate, onSelectDate, onPeriodToggle, predictedNextDate }) => {
         const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -219,52 +243,81 @@
         };
 
         const selectedStatus = getDayStatus(selectedDate);
-        let actionBtn = { text: "經期開始", color: "bg-rose-500", icon: <Icons.Droplets size={16} /> };
-        if (selectedStatus.isStartDate) actionBtn = { text: "刪除紀錄", color: "bg-red-500", icon: <Icons.Trash2 size={16} /> };
-        else if (selectedStatus.isPeriod) actionBtn = { text: "改為經期開始", color: "bg-rose-500", icon: <Icons.Edit2 size={16} /> };
+        let actionConfig = {
+          text: "紀錄經期開始", subText: "標記此日為第一天",
+          color: "bg-gradient-to-r from-rose-500 to-pink-500 shadow-rose-200 animate-pulse-slow",
+          icon: <Icons.Droplets size={18} />
+        };
+
+        if (selectedStatus.isStartDate) {
+          actionConfig = {
+            text: "刪除此筆紀錄", subText: "移除這段經期資料",
+            color: "bg-red-500 shadow-red-200", icon: <Icons.Trash2 size={18} />
+          };
+        } else if (selectedStatus.isPeriod) {
+          actionConfig = {
+            text: "改為經期開始", subText: "修正週期，設為首日",
+            color: "bg-rose-500 shadow-rose-200", icon: <Icons.Edit2 size={18} />
+          };
+        }
 
         return (
-          <div className="bg-white rounded-3xl shadow-lg p-4 mb-6">
-            <div className="flex justify-between items-center mb-4">
-              <button onClick={prevMonth} className="p-2 text-pink-500 hover:bg-pink-50 rounded-full"><Icons.ChevronLeft /></button>
-              <h2 className="text-xl font-bold text-gray-800">{format(currentMonth, 'yyyy年 M月', { locale: zhTW })}</h2>
-              <button onClick={nextMonth} className="p-2 text-pink-500 hover:bg-pink-50 rounded-full"><Icons.ChevronRight /></button>
+          <div className="w-full bg-white rounded-3xl shadow-lg p-5 mb-6 transition-all duration-300">
+            <div className="flex justify-between items-center mb-6">
+              <button onClick={prevMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors active:scale-95"><Icons.ChevronLeft size={24} /></button>
+              <h2 className="text-xl font-bold text-gray-800 tracking-wide">{format(currentMonth, 'yyyy年 M月', { locale: zhTW })}</h2>
+              <button onClick={nextMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors active:scale-95"><Icons.ChevronRight size={24} /></button>
             </div>
-            <div className="grid grid-cols-7 mb-2">
-              {['日','一','二','三','四','五','六'].map(d => <div key={d} className="text-center text-xs text-gray-400 py-1 font-medium">{d}</div>)}
+
+            <div className="grid grid-cols-7 mb-3">
+              {['日','一','二','三','四','五','六'].map(d => <div key={d} className="text-center text-xs text-gray-400 font-bold py-1">{d}</div>)}
             </div>
-            <div className="grid grid-cols-7 gap-y-2 gap-x-1">
+
+            <div className="grid grid-cols-7 gap-y-3 gap-x-1 mb-4">
               {calendarDays.map((day, idx) => {
                 const { isPeriod, isPredicted, hasLog } = getDayStatus(day);
                 const isSelected = isSameDay(day, selectedDate);
                 const isToday = isSameDay(day, new Date());
                 const isCurrentMonth = isSameMonth(day, currentMonth);
-                let bg = "bg-transparent";
-                let text = isCurrentMonth ? "text-gray-700" : "text-gray-300";
-                if (isPeriod) { bg = "bg-rose-400 text-white shadow-md"; text = "text-white"; }
-                else if (isPredicted) { bg = "bg-pink-100 border-dashed border-2 border-pink-300"; text = "text-pink-600"; }
+
+                let bgClass = "bg-transparent";
+                let textClass = isCurrentMonth ? "text-gray-700" : "text-gray-300";
+
+                if (isPeriod) { bgClass = "bg-rose-400 text-white shadow-md shadow-rose-200"; textClass = "text-white"; }
+                else if (isPredicted) { bgClass = "bg-pink-50 border-2 border-dashed border-pink-200"; textClass = "text-pink-400"; }
+                
                 if (isSelected) {
-                  bg = isPeriod ? "bg-rose-600 text-white ring-2 ring-rose-300 scale-105" : "bg-gray-800 text-white scale-105 shadow-lg";
-                  text = "text-white";
-                } else if (isToday) { if (!isPeriod) bg = "bg-amber-100 text-amber-700 font-bold border border-amber-300"; }
+                   if (isPeriod) bgClass = "bg-rose-600 text-white shadow-lg ring-2 ring-rose-300 ring-offset-2 scale-105 z-10";
+                   else { bgClass = "bg-gray-800 text-white shadow-lg ring-2 ring-gray-200 ring-offset-2 scale-105 z-10"; textClass = "text-white"; }
+                } else if (isToday) {
+                  if (!isPeriod && !isPredicted) bgClass = "bg-amber-100 text-amber-700 font-bold border border-amber-300";
+                  else bgClass += " ring-2 ring-amber-400 ring-offset-1";
+                }
 
                 return (
                   <div key={idx} className="flex flex-col items-center justify-center relative">
-                    <button onClick={() => onSelectDate(day)} className={`w-10 h-10 rounded-full flex items-center justify-center text-sm transition-all duration-200 ${bg} ${text}`}>
+                    <button onClick={() => onSelectDate(day)} className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold transition-all duration-200 ${bgClass} ${textClass}`}>
                       {format(day, 'd')}
                     </button>
-                    <div className="flex gap-0.5 mt-1 h-1.5">
+                    <div className="flex gap-0.5 mt-1 h-1.5 justify-center">
                       {hasLog && <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>}
                     </div>
                   </div>
                 );
               })}
             </div>
-            <div className="mt-4 pt-4 border-t border-gray-100 flex justify-between items-center">
-               <span className="text-xs text-gray-500">{format(selectedDate, 'M月d日', {locale: zhTW})}</span>
-               <button onClick={() => onPeriodToggle(selectedDate)} className={`flex items-center gap-2 px-4 py-2 text-white rounded-full text-sm font-bold shadow-lg active:scale-95 transition-transform ${actionBtn.color}`}>
-                 {actionBtn.icon} {actionBtn.text}
-               </button>
+
+            <div className="border-t border-gray-100 pt-5 animate-fade-in">
+               <div className="flex justify-between items-center bg-gray-50 rounded-2xl p-4 transition-all hover:bg-gray-100 group cursor-pointer active:scale-98" onClick={() => onPeriodToggle(selectedDate)}>
+                  <div className="flex flex-col">
+                    <span className="text-xs text-gray-500 font-medium mb-0.5">選中日期</span>
+                    <span className="text-lg font-bold text-gray-800">{format(selectedDate, 'M月d日', {locale: zhTW})}</span>
+                    <span className="text-[10px] text-gray-400 mt-1">{actionConfig.subText}</span>
+                  </div>
+                  <button className={`flex items-center gap-2 px-4 py-3 text-white rounded-xl text-sm font-bold shadow-lg transition-all ${actionConfig.color}`}>
+                    {actionConfig.icon} {actionConfig.text}
+                  </button>
+               </div>
             </div>
           </div>
         );
@@ -274,10 +327,17 @@
         const dateKey = format(selectedDate, 'yyyy-MM-dd');
         const symptoms = currentLog?.symptoms || [];
         const moods = currentLog?.mood || [];
+        
         const toggle = (list, item, key) => {
           const newList = list.includes(item) ? list.filter(i => i !== item) : [...list, item];
-          onUpdateLog({ ...currentLog, date: dateKey, [key]: newList, symptoms: key === 'symptoms' ? newList : symptoms, mood: key === 'mood' ? newList : moods, notes: '' });
+          onUpdateLog({ 
+            date: dateKey, 
+            symptoms: key === 'symptoms' ? newList : symptoms, 
+            mood: key === 'mood' ? newList : moods, 
+            notes: currentLog?.notes || '' 
+          });
         };
+
         return (
           <div className="bg-white rounded-3xl shadow-lg p-5 w-full mb-8">
             <div className="flex items-center gap-2 mb-4 text-gray-700">
@@ -285,18 +345,18 @@
               <h3 className="font-bold text-lg">今日身體狀況</h3>
             </div>
             <div className="mb-6">
-              <h4 className="text-sm font-medium text-gray-500 mb-3">心情</h4>
+              <h4 className="text-sm font-medium text-gray-500 mb-3">心情 (可複選)</h4>
               <div className="flex flex-wrap gap-2">
                 {MOOD_LIST.map(m => (
-                  <button key={m} onClick={() => toggle(moods, m, 'mood')} className={`px-3 py-1.5 rounded-full text-sm border transition-all ${moods.includes(m) ? 'bg-purple-100 border-purple-400 text-purple-700 font-bold' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{m}</button>
+                  <button key={m} onClick={() => toggle(moods, m, 'mood')} className={`px-3 py-1.5 rounded-full text-sm border transition-all active:scale-95 ${moods.includes(m) ? 'bg-purple-100 border-purple-400 text-purple-700 font-bold shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{m}</button>
                 ))}
               </div>
             </div>
             <div>
-              <h4 className="text-sm font-medium text-gray-500 mb-3">症狀</h4>
+              <h4 className="text-sm font-medium text-gray-500 mb-3">身體症狀</h4>
               <div className="grid grid-cols-4 gap-2">
                 {SYMPTOM_LIST.map(s => (
-                  <button key={s} onClick={() => toggle(symptoms, s, 'symptoms')} className={`py-2 px-1 rounded-xl text-xs transition-all ${symptoms.includes(s) ? 'bg-rose-100 text-rose-700 font-bold border border-rose-200' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}>{s}</button>
+                  <button key={s} onClick={() => toggle(symptoms, s, 'symptoms')} className={`py-2 px-1 rounded-xl text-xs transition-all active:scale-95 ${symptoms.includes(s) ? 'bg-rose-100 text-rose-700 font-bold border border-rose-200' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}>{s}</button>
                 ))}
               </div>
             </div>
@@ -304,48 +364,79 @@
         );
       };
 
-      const ChatInterface = ({ messages, setMessages, setTab }) => {
+      const ChatInterface = ({ messages, setMessages }) => {
         const [input, setInput] = useState('');
         const [isLoading, setIsLoading] = useState(false);
         const scrollRef = useRef(null);
-        // [修改] 使用 process.env.API_KEY 判斷是否有 Key
         const hasKey = !!process.env.API_KEY;
 
         useEffect(() => { scrollRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, isLoading]);
         
         const handleSend = async () => {
           if (!input.trim() || isLoading) return;
+          
           if (!hasKey) {
-              setMessages(prev => [...prev, { id: Date.now().toString(), role: 'user', text: input }, { id: (Date.now()+1).toString(), role: 'model', text: "錯誤：未設定後端 API Key。請聯繫管理員或檢查環境變數。" }]);
-              setInput(''); return;
+              setMessages(prev => [...prev, 
+                { id: Date.now().toString(), role: 'user', text: input }, 
+                { id: (Date.now()+1).toString(), role: 'model', text: "⚠️ 系統未配置 API Key。請用文字編輯器開啟檔案，在頂部填入 Key 後儲存再試。" }
+              ]);
+              setInput(''); 
+              return;
           }
+
           const userMsg = { id: Date.now().toString(), role: 'user', text: input };
-          setMessages(prev => [...prev, userMsg]); setInput(''); setIsLoading(true);
+          setMessages(prev => [...prev, userMsg]); 
+          setInput(''); 
+          setIsLoading(true);
+          
           const responseText = await chatWithAI(messages.map(m => ({ role: m.role, text: m.text })), userMsg.text);
-          setMessages(prev => [...prev, { id: (Date.now()+1).toString(), role: 'model', text: responseText }]); setIsLoading(false);
+          
+          setMessages(prev => [...prev, { id: (Date.now()+1).toString(), role: 'model', text: responseText }]); 
+          setIsLoading(false);
         };
+
         return (
           <div className="flex flex-col h-full bg-white rounded-t-3xl shadow-top-lg overflow-hidden">
-            <div className="p-4 bg-gradient-to-r from-pink-400 to-rose-400 text-white flex items-center gap-3 shadow-md z-10">
+            <div className="p-4 bg-gradient-to-r from-pink-400 to-rose-400 text-white flex items-center gap-3 shadow-md z-10 shrink-0">
               <div className="p-2 bg-white/20 rounded-full"><Icons.Bot size={24} /></div>
-              <div><h3 className="font-bold text-lg">Luna 助手</h3><p className="text-xs opacity-90">隨時為您解答</p></div>
+              <div><h3 className="font-bold text-lg">Luna 助手</h3><p className="text-xs opacity-90">隨時為您解答健康疑問</p></div>
             </div>
+            
             <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-pink-50/50">
               {messages.length === 0 && (
                 <div className="text-center text-gray-400 mt-10">
-                  <div className="bg-white p-4 rounded-2xl shadow-sm inline-block max-w-xs">
-                    <p className="mb-2">👋 嗨！我是 Luna。</p>
-                    {!hasKey && <p className="mt-3 text-red-400 text-xs">⚠️ 系統未配置 API Key</p>}
+                  <div className="bg-white p-6 rounded-3xl shadow-sm inline-block max-w-[80%]">
+                    <p className="mb-2 font-bold text-gray-700">👋 嗨！我是 Luna。</p>
+                    <p className="text-sm">有什麼我可以幫妳的嗎？</p>
+                    {!hasKey && (
+                      <div className="mt-4 p-3 bg-red-50 text-red-500 text-xs rounded-xl flex items-start gap-2 text-left">
+                        <Icons.AlertCircle size={16} className="shrink-0 mt-0.5" />
+                        <span>未偵測到 API Key。AI 功能目前無法使用。請編輯此檔案填入 Key。</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
-              {messages.map(msg => (<div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[80%] p-3 rounded-2xl text-sm leading-relaxed shadow-sm ${msg.role === 'user' ? 'bg-rose-500 text-white rounded-tr-none' : 'bg-white text-gray-700 rounded-tl-none'}`}>{msg.text}</div></div>))}
-              {isLoading && <div className="flex justify-start"><div className="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-2 text-gray-500 text-sm"><Icons.Loader2 size={16} className="animate-spin" />思考中...</div></div>}
+              {messages.map(msg => (
+                <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[85%] p-3.5 rounded-2xl text-sm leading-relaxed shadow-sm ${msg.role === 'user' ? 'bg-rose-500 text-white rounded-tr-none' : 'bg-white text-gray-700 rounded-tl-none border border-gray-100'}`}>
+                    {msg.text}
+                  </div>
+                </div>
+              ))}
+              {isLoading && (
+                <div className="flex justify-start">
+                  <div className="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-2 text-gray-500 text-sm">
+                    <Icons.Loader2 size={16} className="animate-spin" /> 思考中...
+                  </div>
+                </div>
+              )}
               <div ref={scrollRef} />
             </div>
-            <div className="p-3 bg-white border-t flex gap-2 pb-safe">
-              <input type="text" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSend()} placeholder="輸入問題..." className="flex-1 bg-gray-100 rounded-full px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300" />
-              <button onClick={handleSend} disabled={isLoading || !input.trim()} className="bg-rose-500 text-white p-3 rounded-full shadow-md active:scale-95 disabled:opacity-50"><Icons.Send size={20} /></button>
+            
+            <div className="p-3 bg-white border-t border-gray-100 flex gap-2 shrink-0 pb-safe">
+              <input type="text" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSend()} placeholder="輸入妳的問題..." className="flex-1 bg-gray-100 rounded-full px-5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300 transition-all" />
+              <button onClick={handleSend} disabled={isLoading || !input.trim()} className="bg-rose-500 text-white p-3 rounded-full shadow-md active:scale-95 hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all"><Icons.Send size={20} /></button>
             </div>
           </div>
         );
@@ -354,28 +445,33 @@
       const App = () => {
         const [activeTab, setActiveTab] = useState(AppTab.CALENDAR);
         const [selectedDate, setSelectedDate] = useState(new Date());
+        
+        // Load data safely
         const [periods, setPeriods] = useState(() => { try { return JSON.parse(localStorage.getItem('periods') || '[]'); } catch { return []; } });
         const [symptoms, setSymptoms] = useState(() => { try { return JSON.parse(localStorage.getItem('symptoms') || '[]'); } catch { return []; } });
         const [settings, setSettings] = useState(() => { try { return JSON.parse(localStorage.getItem('settings') || '{"cycleLength":28,"periodLength":7,"notificationsEnabled":false}'); } catch { return {cycleLength:28,periodLength:7}; } });
         const [chatMessages, setChatMessages] = useState([]);
         const [aiAdvice, setAiAdvice] = useState('');
         const [loadingAdvice, setLoadingAdvice] = useState(false);
-        // [修改] 移除 apiKey state，直接依賴全域配置
-        const apiKey = process.env.API_KEY;
 
+        // Hide loading screen
         useEffect(() => {
           const loader = document.getElementById('loading-screen');
           const root = document.getElementById('root');
           if(loader && root) {
-              loader.classList.add('hidden');
-              root.classList.remove('opacity-0');
+              setTimeout(() => {
+                loader.classList.add('hidden');
+                root.classList.remove('opacity-0');
+              }, 500);
           }
         }, []);
 
+        // Persist data
         useEffect(() => { try { localStorage.setItem('periods', JSON.stringify(periods)); } catch(e){} }, [periods]);
         useEffect(() => { try { localStorage.setItem('symptoms', JSON.stringify(symptoms)); } catch(e){} }, [symptoms]);
         useEffect(() => { try { localStorage.setItem('settings', JSON.stringify(settings)); } catch(e){} }, [settings]);
 
+        // Logic
         const sortedPeriods = [...periods].sort((a, b) => compareAsc(parseISO(a.startDate), parseISO(b.startDate)));
         const currentCyclePeriod = periods.filter(p => isBefore(parseISO(p.startDate), addDays(startOfDay(new Date()), 1))).sort((a,b) => compareDesc(parseISO(a.startDate), parseISO(b.startDate)))[0];
         const lastPeriod = sortedPeriods[sortedPeriods.length - 1];
@@ -384,92 +480,116 @@
         const cycleDay = currentCyclePeriod ? differenceInDays(startOfDay(new Date()), parseISO(currentCyclePeriod.startDate)) + 1 : 1;
         const isPeriodToday = periods.some(p => isWithinInterval(new Date(), { start: parseISO(p.startDate), end: parseISO(p.endDate) }));
 
+        // AI Advice
         useEffect(() => {
-          if (activeTab === AppTab.CALENDAR) {
-            // [修改] 使用 process.env.API_KEY 檢查
-            if (!process.env.API_KEY) { setAiAdvice("請在程式碼中設定 API Key (模擬後端配置)"); return; }
-            if (!aiAdvice) {
-              setLoadingAdvice(true);
-              const todayStr = format(new Date(), 'yyyy-MM-dd');
-              getAIAdvice(new Date(), currentCyclePeriod, symptoms.find(s => s.date === todayStr), cycleDay, isPeriodToday).then(res => { if(res) setAiAdvice(res); setLoadingAdvice(false); });
-            }
+          if (activeTab === AppTab.CALENDAR && !aiAdvice && process.env.API_KEY) {
+             setLoadingAdvice(true);
+             const todayStr = format(new Date(), 'yyyy-MM-dd');
+             const todayLog = symptoms.find(s => s.date === todayStr);
+             
+             // Small delay to ensure GoogleGenAI is loaded
+             setTimeout(() => {
+                getAIAdvice(new Date(), currentCyclePeriod, todayLog, cycleDay, isPeriodToday)
+                  .then(res => { if(res) setAiAdvice(res); setLoadingAdvice(false); });
+             }, 1000);
           }
         }, [activeTab]);
 
         const handlePeriodToggle = (date) => {
           const dateStr = format(date, 'yyyy-MM-dd');
+          // 1. Check exact start
           const existingIdx = periods.findIndex(p => p.startDate === dateStr);
           if (existingIdx >= 0) {
             if (confirm('刪除此經期紀錄？')) { const newP = [...periods]; newP.splice(existingIdx, 1); setPeriods(newP); setAiAdvice(''); } return;
           }
+          // 2. Check overlap (move start)
           const overlapIdx = periods.findIndex(p => isWithinInterval(date, { start: parseISO(p.startDate), end: parseISO(p.endDate) }));
           if (overlapIdx >= 0) {
-            const newP = [...periods]; newP[overlapIdx] = { ...newP[overlapIdx], startDate: dateStr, endDate: format(addDays(date, settings.periodLength - 1), 'yyyy-MM-dd') };
+            const newP = [...periods]; 
+            newP[overlapIdx] = { ...newP[overlapIdx], startDate: dateStr, endDate: format(addDays(date, settings.periodLength - 1), 'yyyy-MM-dd') };
             setPeriods(newP); setAiAdvice(''); return;
           }
-          setPeriods([...periods, { id: Date.now().toString(), startDate: dateStr, endDate: format(addDays(date, settings.periodLength - 1), 'yyyy-MM-dd') }]); setAiAdvice('');
+          // 3. New
+          setPeriods([...periods, { id: Date.now().toString(), startDate: dateStr, endDate: format(addDays(date, settings.periodLength - 1), 'yyyy-MM-dd') }]); 
+          setAiAdvice('');
         };
 
         const handleUpdateSymptom = (log) => {
            const idx = symptoms.findIndex(s => s.date === log.date);
            let newS = [...symptoms];
-           if (log.symptoms.length === 0 && log.mood.length === 0) { if(idx >=0) newS.splice(idx, 1); }
+           if (log.symptoms.length === 0 && log.mood.length === 0 && !log.notes) { if(idx >=0) newS.splice(idx, 1); }
            else { if(idx >=0) newS[idx] = log; else newS.push(log); }
            setSymptoms(newS);
         };
 
-        return (
-          <div className="h-full flex flex-col">
-            <main className="flex-1 overflow-y-auto no-scrollbar pt-4 px-4 pb-20">
-              {activeTab === AppTab.CALENDAR && (
+        const renderContent = () => {
+          switch(activeTab) {
+            case AppTab.CALENDAR:
+              return (
                 <div className="animate-fade-in">
                   <div className="bg-gradient-to-br from-rose-400 to-pink-500 rounded-3xl p-6 text-white shadow-lg mb-6 relative overflow-hidden">
                      <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
                      <div className="relative z-10">
                        <div className="flex justify-between items-start">
                           <h1 className="text-sm font-medium opacity-90 mb-1">{currentCyclePeriod ? `週期第 ${cycleDay} 天` : '歡迎使用'}</h1>
-                          {!process.env.API_KEY && <div className="flex items-center gap-1 bg-black/20 rounded-full px-2 py-0.5 text-[10px]"><Icons.WifiOff size={10} /> 未配置 Key</div>}
+                          {!process.env.API_KEY && <div className="flex items-center gap-1 bg-black/20 rounded-full px-2 py-0.5 text-[10px]"><Icons.WifiOff size={10} /> 未配置 AI Key</div>}
                        </div>
                        <div className="flex items-baseline gap-2 mb-4">
                           {daysUntil !== null ? <><span className="text-5xl font-bold">{daysUntil}</span><span className="text-lg">天後生理期</span></> : <span className="text-2xl font-bold">請記錄經期</span>}
                        </div>
                        <div className="bg-white/20 backdrop-blur-md rounded-xl p-3 text-sm leading-relaxed border border-white/30 flex gap-3">
                           <Icons.Sparkles size={18} className="shrink-0 mt-0.5 text-yellow-200" />
-                          <div>{loadingAdvice ? "正在生成建議..." : aiAdvice || "今天也要好好愛自己！"}</div>
+                          <div>{loadingAdvice ? "正在生成今日建議..." : aiAdvice || (process.env.API_KEY ? "載入中..." : "填入 API Key 即可獲得 AI 建議！")}</div>
                        </div>
                      </div>
                   </div>
                   <CalendarView periods={periods} symptoms={symptoms} selectedDate={selectedDate} onSelectDate={setSelectedDate} onPeriodToggle={handlePeriodToggle} predictedNextDate={predictedNextDate} />
                   <SymptomLogger selectedDate={selectedDate} currentLog={symptoms.find(s => s.date === format(selectedDate, 'yyyy-MM-dd'))} onUpdateLog={handleUpdateSymptom} />
                 </div>
-              )}
-              {activeTab === AppTab.CHAT && <div className="h-full"><ChatInterface messages={chatMessages} setMessages={setChatMessages} setTab={setActiveTab} /></div>}
-              {activeTab === AppTab.SETTINGS && (
-                <div className="animate-fade-in space-y-4">
+              );
+            case AppTab.CHAT:
+              return <div className="h-[calc(100vh-80px)] pb-safe"><ChatInterface messages={chatMessages} setMessages={setChatMessages} /></div>;
+            case AppTab.SETTINGS:
+              return (
+                <div className="animate-fade-in space-y-4 px-2">
                    <h2 className="text-2xl font-bold text-gray-800 mb-6">設定</h2>
-                   <div className="bg-white rounded-2xl shadow-sm p-4">
+                   <div className="bg-white rounded-2xl shadow-sm p-5">
                      <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Icons.Settings size={18} /> 週期設定</h3>
                      <div className="space-y-4">
-                       <div className="flex justify-between items-center"><label>週期長度 (天)</label><input type="number" value={settings.cycleLength} onChange={e => setSettings({...settings, cycleLength: parseInt(e.target.value)||28})} className="w-16 bg-gray-50 border rounded p-1 text-center"/></div>
-                       <div className="flex justify-between items-center"><label>經期長度 (天)</label><input type="number" value={settings.periodLength} onChange={e => setSettings({...settings, periodLength: parseInt(e.target.value)||7})} className="w-16 bg-gray-50 border rounded p-1 text-center"/></div>
+                       <div className="flex justify-between items-center"><label>週期長度 (天)</label><input type="number" value={settings.cycleLength} onChange={e => setSettings({...settings, cycleLength: parseInt(e.target.value)||28})} className="w-20 bg-gray-50 border rounded-lg p-2 text-center text-lg"/></div>
+                       <div className="flex justify-between items-center"><label>經期長度 (天)</label><input type="number" value={settings.periodLength} onChange={e => setSettings({...settings, periodLength: parseInt(e.target.value)||7})} className="w-20 bg-gray-50 border rounded-lg p-2 text-center text-lg"/></div>
                      </div>
                    </div>
-                   {/* [修改] 移除了手動輸入 API Key 的區塊 */}
-                   <div className="bg-white rounded-2xl shadow-sm p-4">
-                      <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Icons.Info size={18} /> 關於</h3>
-                      <p className="text-sm text-gray-500">LunaFlow v3.2 (Backend Config)</p>
-                      <p className="text-xs text-gray-400 mt-1">API Key 由後端環境變數管理。</p>
+                   <div className="bg-white rounded-2xl shadow-sm p-5">
+                      <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><Icons.Key size={18} /> 系統狀態</h3>
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-gray-600">API Key</span>
+                        <span className={`text-xs px-2 py-1 rounded-full ${process.env.API_KEY ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                           {process.env.API_KEY ? '已配置' : '未配置'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-400 leading-relaxed">
+                        本應用為單檔可攜式設計。若需啟用 AI 功能，請使用文字編輯器開啟此 HTML 檔案，並在頂部的 CONFIG 區域填入您的 Key。
+                      </p>
                    </div>
                 </div>
-              )}
+              );
+            default: return null;
+          }
+        };
+
+        return (
+          <div className="h-full flex flex-col bg-pink-50 max-w-md mx-auto shadow-2xl overflow-hidden relative">
+            <main className="flex-1 overflow-y-auto no-scrollbar pt-4 px-4 pb-24">
+              {renderContent()}
             </main>
-            <nav className="flex-shrink-0 bg-white border-t border-gray-100 pb-safe pt-2 px-6 flex justify-between items-center text-gray-400 z-50">
+            <nav className="absolute bottom-0 w-full bg-white border-t border-gray-100 pb-safe pt-2 px-6 flex justify-between items-center text-gray-400 z-50">
               {[ 
                 { id: AppTab.CALENDAR, icon: Icons.Calendar, label: '日曆' },
                 { id: AppTab.CHAT, icon: Icons.MessageCircleHeart, label: 'AI 閨蜜' },
                 { id: AppTab.SETTINGS, icon: Icons.Settings, label: '設定' }
               ].map(tab => (
-                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex flex-col items-center gap-1 p-2 transition-colors ${activeTab === tab.id ? 'text-rose-500' : 'hover:text-rose-300'}`}>
+                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex flex-col items-center gap-1 p-2 transition-all active:scale-95 duration-300 cursor-pointer ${activeTab === tab.id ? 'text-rose-500 -translate-y-1' : 'hover:text-rose-300'}`} style={{touchAction: 'manipulation'}}>
                   <tab.icon size={24} strokeWidth={activeTab === tab.id ? 2.5 : 2} />
                   <span className="text-[10px] font-medium">{tab.label}</span>
                 </button>
@@ -487,10 +607,11 @@
       document.getElementById('loading-content').style.display = 'none';
       const errEl = document.getElementById('error-content');
       errEl.classList.remove('hidden');
-      errEl.querySelector('p').innerText = "啟動錯誤: " + err.message;
+      document.getElementById('error-msg').innerText = "啟動錯誤: " + (err.message || err);
     }
   </script>
 
+  <!-- Error Fallback -->
   <script>
     setTimeout(function() {
       var root = document.getElementById('root');
@@ -501,10 +622,11 @@
         if(loader) loader.style.display = 'none';
         if(error) {
             error.classList.remove('hidden');
-            error.querySelector('h3').innerText = "連線逾時";
+            error.classList.add('flex'); // Ensure flex display
+            document.getElementById('error-msg').innerText = "連線逾時，請檢查網路狀況。";
         }
       }
-    }, 5000);
+    }, 8000);
   </script>
 </body>
 </html>
