@@ -9,13 +9,12 @@ import {
   addDays,
   addMonths,
   isWithinInterval,
-  differenceInDays,
   startOfMonth,
   startOfWeek,
   parseISO
 } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Droplets, Calendar as CalendarIcon, Trash2, Edit2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Droplets, Trash2, Edit2 } from 'lucide-react';
 import { PeriodCycle, SymptomLog } from '../types';
 
 interface CalendarViewProps {
@@ -46,14 +45,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({
     return eachDayOfInterval({ start: startDate, end: endDate });
   }, [currentMonth]);
 
-  // 使用 addMonths 函數來準確切換月份，解決 2 月份被跳過的問題
   const nextMonth = () => setCurrentMonth(prev => addMonths(prev, 1));
   const prevMonth = () => setCurrentMonth(prev => addMonths(prev, -1));
 
   const getDayStatus = (day: Date) => {
     const dateStr = format(day, 'yyyy-MM-dd');
     
-    // Find specifically if this day is a START date of a period
+    // Check if this day is a START date of a period
     const isStartDate = periods.some(p => p.startDate === dateStr);
 
     // Check if in recorded period (any day)
@@ -80,35 +78,36 @@ const CalendarView: React.FC<CalendarViewProps> = ({
   const selectedStatus = getDayStatus(selectedDate);
   
   let actionButtonConfig = {
-    text: "經期開始",
-    colorClass: "bg-rose-500 hover:bg-rose-600 shadow-rose-200",
-    icon: <Droplets size={16} />
+    text: "紀錄經期開始",
+    subText: "點擊按鈕標記此日為第一天",
+    colorClass: "bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 shadow-rose-200",
+    icon: <Droplets size={18} />
   };
 
   if (selectedStatus.isStartDate) {
-    // If selecting the exact start date -> Delete option
     actionButtonConfig = {
-      text: "刪除紀錄",
+      text: "刪除此筆紀錄",
+      subText: "移除這段經期資料",
       colorClass: "bg-red-500 hover:bg-red-600 shadow-red-200",
-      icon: <Trash2 size={16} />
+      icon: <Trash2 size={18} />
     };
   } else if (selectedStatus.isPeriod) {
-    // If inside a period but NOT start date -> Modify option
     actionButtonConfig = {
       text: "改為經期開始",
+      subText: "修正週期，將此日設為首日",
       colorClass: "bg-rose-500 hover:bg-rose-600 shadow-rose-200",
-      icon: <Edit2 size={16} />
+      icon: <Edit2 size={18} />
     };
   }
 
   return (
-    <div className="w-full bg-white rounded-3xl shadow-lg p-4 mb-6">
+    <div className="w-full bg-white rounded-3xl shadow-lg p-5 mb-6 transition-all duration-300">
       {/* Header */}
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex justify-between items-center mb-6">
         <button onClick={prevMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors active:scale-95">
           <ChevronLeft size={24} />
         </button>
-        <h2 className="text-xl font-bold text-gray-800">
+        <h2 className="text-xl font-bold text-gray-800 tracking-wide">
           {format(currentMonth, 'yyyy年 M月', { locale: zhTW })}
         </h2>
         <button onClick={nextMonth} className="p-2 hover:bg-pink-100 rounded-full text-pink-500 transition-colors active:scale-95">
@@ -117,16 +116,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({
       </div>
 
       {/* Days of Week */}
-      <div className="grid grid-cols-7 mb-2">
+      <div className="grid grid-cols-7 mb-3">
         {weekDays.map(day => (
-          <div key={day} className="text-center text-xs text-gray-400 font-medium py-1">
+          <div key={day} className="text-center text-xs text-gray-400 font-bold py-1">
             {day}
           </div>
         ))}
       </div>
 
       {/* Calendar Grid */}
-      <div className="grid grid-cols-7 gap-y-2 gap-x-1">
+      <div className="grid grid-cols-7 gap-y-3 gap-x-1 mb-4">
         {calendarDays.map((day, idx) => {
           const { isPeriod, isPredicted, hasLog } = getDayStatus(day);
           const isSelected = isSameDay(day, selectedDate);
@@ -141,16 +140,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({
             bgClass = "bg-rose-400 text-white shadow-md shadow-rose-200";
             textClass = "text-white";
           } else if (isPredicted) {
-            bgClass = "bg-pink-100 border-2 border-dashed border-pink-300";
-            textClass = "text-pink-600";
+            bgClass = "bg-pink-50 border-2 border-dashed border-pink-200";
+            textClass = "text-pink-400";
           }
           
-          // Selection Style (Overrides base styles but keeps context)
+          // Selection Style
           if (isSelected) {
              if (isPeriod) {
-               bgClass = "bg-rose-600 text-white shadow-lg ring-2 ring-rose-300 ring-offset-2 scale-105";
+               bgClass = "bg-rose-600 text-white shadow-lg ring-2 ring-rose-300 ring-offset-2 scale-105 z-10";
              } else {
-               bgClass = "bg-gray-800 text-white shadow-lg scale-105";
+               bgClass = "bg-gray-800 text-white shadow-lg ring-2 ring-gray-200 ring-offset-2 scale-105 z-10";
                textClass = "text-white";
              }
           } else if (isToday) {
@@ -174,7 +173,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({
                 {format(day, 'd')}
               </button>
               {/* Dots indicators */}
-              <div className="flex gap-0.5 mt-1 h-1.5">
+              <div className="flex gap-0.5 mt-1 h-1.5 justify-center">
                 {hasLog && (
                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400" title="有紀錄"></span>
                 )}
@@ -184,22 +183,24 @@ const CalendarView: React.FC<CalendarViewProps> = ({
         })}
       </div>
       
-      {/* Legend & Action */}
-      <div className="mt-6 flex flex-col gap-3">
-         <div className="flex justify-center gap-3 text-[10px] text-gray-500 flex-wrap">
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-100 border border-amber-300"></span> 今天</div>
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span> 經期</div>
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-pink-100 border border-pink-300 border-dashed"></span> 預測</div>
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-purple-400"></span> 症狀</div>
-         </div>
+      {/* Legend */}
+       <div className="flex justify-center gap-4 text-[10px] text-gray-400 mb-6 flex-wrap">
+          <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-400"></span> 經期</div>
+          <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-pink-100 border border-pink-300 border-dashed"></span> 預測</div>
+          <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-400"></span> 症狀</div>
+       </div>
 
-         <div className="border-t border-gray-100 pt-4 flex justify-between items-center px-2">
-            <div>
-              <p className="text-xs text-gray-500">選中日期: {format(selectedDate, 'M月d日', {locale: zhTW})}</p>
+      {/* Action Area - Enhanced */}
+      <div className="border-t border-gray-100 pt-5 animate-fade-in">
+         <div className="flex justify-between items-center bg-gray-50 rounded-2xl p-4 transition-all hover:bg-gray-100 group">
+            <div className="flex flex-col">
+              <span className="text-xs text-gray-500 font-medium mb-0.5">選中日期</span>
+              <span className="text-lg font-bold text-gray-800">{format(selectedDate, 'M月d日', {locale: zhTW})}</span>
+              <span className="text-[10px] text-gray-400 mt-1 transition-colors group-hover:text-gray-500">{actionButtonConfig.subText}</span>
             </div>
             <button 
               onClick={() => onPeriodToggle(selectedDate)}
-              className={`flex items-center gap-2 px-5 py-2.5 text-white rounded-full text-sm font-bold shadow-lg transition-all cursor-pointer active:scale-95 ${actionButtonConfig.colorClass}`}
+              className={`flex items-center gap-2 px-5 py-3 text-white rounded-xl text-sm font-bold shadow-lg transition-all transform active:scale-95 hover:shadow-xl ${actionButtonConfig.colorClass}`}
             >
               {actionButtonConfig.icon}
               {actionButtonConfig.text}

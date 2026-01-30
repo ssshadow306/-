@@ -1,10 +1,17 @@
-import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
-import { UserSettings, SymptomLog, PeriodCycle } from "../types";
+import { GoogleGenAI } from "@google/genai";
+import { PeriodCycle, SymptomLog } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Initialize Gemini API
+// Safe initialization: Only create client if key exists to avoid immediate crash on import if env is missing
+const apiKey = process.env.API_KEY || '';
+const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
-// Using the Flash model for quick UI responses
-const MODEL_NAME = 'gemini-3-flash-preview';
+const SYSTEM_INSTRUCTION = `妳是 Luna，一位溫柔、專業且貼心的女性生理期健康助理。
+妳的語氣應該像閨蜜一樣親切，同時具備專業的健康知識。
+回答請簡短、溫暖 (約 50-100 字)，並給予具體的建議。
+請使用繁體中文 (台灣) 回答。
+如果使用者提到嚴重的身體不適，請務必建議諮詢醫生。
+請勿長篇大論，保持輕鬆的對話風格。`;
 
 export const getAIAdvice = async (
   currentDate: Date,
@@ -13,53 +20,42 @@ export const getAIAdvice = async (
   cycleDay: number,
   isPeriodToday: boolean
 ): Promise<string> => {
-  if (!process.env.API_KEY) return "請設置 API Key 以獲取 AI 建議。";
-
-  // Detailed status construction
-  let statusContext = "";
-  if (isPeriodToday) {
-    statusContext = `今天是經期的第 ${cycleDay} 天。使用者正在流血中。`;
-  } else {
-    statusContext = `今天是生理週期的第 ${cycleDay} 天（非經期）。`;
-    // Rough estimation of phase for better context (assuming 28 days cycle)
-    if (cycleDay > 7 && cycleDay <= 14) statusContext += " (可能是濾泡期/排卵前)";
-    if (cycleDay > 14 && cycleDay <= 21) statusContext += " (可能是黃體期前期)";
-    if (cycleDay > 21) statusContext += " (可能是經前/黃體期後期)";
+  if (!ai) {
+    return "請設定 API Key 以啟用 AI 智能建議功能。";
   }
-
-  let prompt = `你是一位專業、溫柔的女性健康助理。${statusContext}`;
-
-  if (symptomsToday) {
-    const symptomList = symptomsToday.symptoms.length > 0 ? symptomsToday.symptoms.join(', ') : '';
-    const moodList = symptomsToday.mood.length > 0 ? symptomsToday.mood.join(', ') : '';
-    
-    if (symptomList || moodList) {
-       prompt += `她今天的紀錄：${symptomList ? `症狀包含[${symptomList}]` : ''} ${moodList ? `心情感到[${moodList}]` : ''}。`;
-    } else {
-       prompt += `她今天暫時沒有特別的不適症狀或心情紀錄。`;
-    }
-  } else {
-    prompt += `她今天暫時沒有紀錄症狀。`;
-  }
-
-  prompt += `
-  請根據「${statusContext}」以及她的身體狀況，提供一段簡短、溫馨且實用的健康建議（限制 60 字以內）。
-  1. 必須明確針對「第 ${cycleDay} 天」給予建議。
-  2. 如果是經期前幾天（第1-3天），多給予止痛、熱敷、休息的建議。
-  3. 如果是經期後幾天，建議補充營養。
-  4. 語氣像閨蜜一樣親切。
-  不要使用Markdown格式，直接給出純文字。
-  `;
 
   try {
-    const response: GenerateContentResponse = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const symptomText = symptomsToday && (symptomsToday.symptoms.length > 0 || symptomsToday.mood.length > 0)
+      ? `今日症狀: ${symptomsToday.symptoms.join(', ')}。心情: ${symptomsToday.mood.join(', ')}。`
+      : '今日目前無特別症狀記錄。';
+
+    const statusText = isPeriodToday
+      ? `目前是生理期第 ${cycleDay} 天。`
+      : `目前是非生理期，週期第 ${cycleDay} 天。`;
+
+    const prompt = `
+      請根據以下使用者的狀態，給予一句溫暖的健康叮嚀：
+      ${statusText}
+      ${symptomText}
+      
+      請根據週期階段 (如濾泡期、排卵期、黃體期) 給予合適的飲食或作息建議。
+    `;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
       contents: prompt,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        temperature: 0.7,
+      }
     });
-    return response.text || "保持心情愉快，多喝溫水喔！";
+
+    return response.text || "保持好心情，多喝水，愛自己多一點！";
   } catch (error) {
-    console.error("Error fetching advice:", error);
-    return "無法連線到 AI 助理，請稍後再試。記得多休息！";
+    console.error("Gemini Advice Error:", error);
+    return isPeriodToday 
+      ? "生理期期間記得多休息，保持腹部溫暖，不要太勞累喔。" 
+      : "保持均衡飲食與適度運動，讓每一天都充滿活力！";
   }
 };
 
@@ -67,24 +63,30 @@ export const chatWithAI = async (
   history: { role: string; text: string }[],
   userMessage: string
 ): Promise<string> => {
-  if (!process.env.API_KEY) return "請設置 API Key 以使用聊天功能。";
+  if (!ai) {
+    return "目前無法連接到 AI 服務，請檢查 API 設定。";
+  }
 
   try {
+    // Convert app history format to Gemini history format
+    const geminiHistory = history.map(msg => ({
+      role: msg.role === 'model' ? 'model' : 'user',
+      parts: [{ text: msg.text }]
+    }));
+
     const chat = ai.chats.create({
-      model: MODEL_NAME,
+      model: 'gemini-3-flash-preview',
       config: {
-        systemInstruction: "你是一位名為 'Luna' 的女性生理期健康助手。你的個性溫柔、專業。請用繁體中文回答。回答必須非常簡短（100字以內），直接列出重點，不要長篇大論。如果遇到醫療緊急狀況，請建議使用者就醫。",
+        systemInstruction: SYSTEM_INSTRUCTION,
       },
-      history: history.map(h => ({
-        role: h.role,
-        parts: [{ text: h.text }]
-      }))
+      history: geminiHistory
     });
 
     const result = await chat.sendMessage({ message: userMessage });
-    return result.text || "抱歉，我現在有點累，請稍後再跟我說話。";
+    return result.text || "抱歉，我現在有點累，請稍後再試。";
+
   } catch (error) {
-    console.error("Chat error:", error);
-    return "發生錯誤，請稍後再試。";
+    console.error("Gemini Chat Error:", error);
+    return "連線似乎有點問題，請檢查網路設定，或稍後再試試看喔！";
   }
 };

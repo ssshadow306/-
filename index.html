@@ -7,35 +7,35 @@
     <meta name="description" content="LunaFlow - 專為女性設計的智慧生理期紀錄助手" />
     <title>LunaFlow - 智能生理期助手</title>
     
-    <!-- 使用 Tailwind CSS CDN 確保樣式無需額外設定即可運作 -->
+    <!-- 使用 Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     
     <style>
-      /* 針對 Chrome, Safari, Opera 隱藏捲軸，保持介面乾淨 */
+      /* 針對 Chrome, Safari, Opera 隱藏捲軸 */
       .no-scrollbar::-webkit-scrollbar {
         display: none;
       }
       /* 針對 IE, Edge, Firefox 隱藏捲軸 */
       .no-scrollbar {
-        -ms-overflow-style: none;  /* IE and Edge */
-        scrollbar-width: none;  /* Firefox */
+        -ms-overflow-style: none;
+        scrollbar-width: none;
       }
       body {
         -webkit-tap-highlight-color: transparent;
-        background-color: #fdf2f8; /* pink-50 */
-        overscroll-behavior-y: none; /* 防止手機瀏覽器下拉重新整理的預設行為 */
+        background-color: #fdf2f8;
+        overscroll-behavior-y: none;
       }
     </style>
   <script type="importmap">
 {
   "imports": {
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.4",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "react/": "https://esm.sh/react@^19.2.4/",
     "@google/genai": "https://esm.sh/@google/genai@^1.38.0",
     "date-fns": "https://esm.sh/date-fns@^4.1.0",
     "date-fns/": "https://esm.sh/date-fns@^4.1.0/",
-    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
+    "lucide-react": "https://esm.sh/lucide-react@^0.563.0",
     "vite": "https://esm.sh/vite@^7.3.1",
     "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2"
   }
@@ -44,7 +44,6 @@
 </head>
   <body class="bg-pink-50 text-gray-800 antialiased">
     <div id="root"></div>
-    <!-- 這是連接 React (Vite) 程式碼的關鍵入口 -->
     <script type="module" src="/index.tsx"></script>
   </body>
 </html>
