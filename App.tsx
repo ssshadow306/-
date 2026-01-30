@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Calendar as CalendarIcon, 
@@ -17,9 +18,10 @@ import {
   compareAsc,
   compareDesc,
   endOfDay,
-  isSameDay
+  isSameDay,
+  // parseISO, // Removed
+  // startOfDay // Removed
 } from 'date-fns';
-import parseISO from 'date-fns/parseISO';
 import startOfDay from 'date-fns/startOfDay';
 
 import CalendarView from './components/CalendarView';
@@ -27,6 +29,12 @@ import SymptomLogger from './components/SymptomLogger';
 import ChatInterface from './components/ChatInterface';
 import { getAIAdvice } from './services/geminiService';
 import { PeriodCycle, SymptomLog, AppTab, UserSettings, ChatMessage } from './types';
+
+// Safe date parser for YYYY-MM-DD to Local Date
+const parseLocalDate = (dateStr: string) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 
 const App: React.FC = () => {
   // --- State ---
@@ -117,14 +125,14 @@ const App: React.FC = () => {
   // --- Logic & Prediction ---
 
   const sortedPeriods = useMemo(() => {
-    return [...periods].sort((a, b) => compareAsc(parseISO(a.startDate), parseISO(b.startDate)));
+    return [...periods].sort((a, b) => compareAsc(parseLocalDate(a.startDate), parseLocalDate(b.startDate)));
   }, [periods]);
 
   const lastPeriod = sortedPeriods.length > 0 ? sortedPeriods[sortedPeriods.length - 1] : undefined;
 
   const predictedNextDate = useMemo(() => {
     if (!lastPeriod) return null;
-    return addDays(parseISO(lastPeriod.startDate), settings.cycleLength);
+    return addDays(parseLocalDate(lastPeriod.startDate), settings.cycleLength);
   }, [lastPeriod, settings.cycleLength]);
 
   const daysUntilNextPeriod = useMemo(() => {
@@ -155,24 +163,24 @@ const App: React.FC = () => {
   const selectedDateContext = useMemo(() => {
     const sDate = startOfDay(selectedDate);
     const activePeriod = periods.find(p => 
-      isWithinInterval(sDate, { start: parseISO(p.startDate), end: endOfDay(parseISO(p.endDate)) })
+      isWithinInterval(sDate, { start: parseLocalDate(p.startDate), end: endOfDay(parseLocalDate(p.endDate)) })
     );
 
     if (activePeriod) {
       return {
         isPeriod: true,
-        cycleDay: differenceInDays(sDate, parseISO(activePeriod.startDate)) + 1,
+        cycleDay: differenceInDays(sDate, parseLocalDate(activePeriod.startDate)) + 1,
         periodData: activePeriod
       };
     }
 
-    const pastPeriods = periods.filter(p => isBefore(parseISO(p.startDate), addDays(sDate, 1)));
+    const pastPeriods = periods.filter(p => isBefore(parseLocalDate(p.startDate), addDays(sDate, 1)));
     if (pastPeriods.length > 0) {
-      pastPeriods.sort((a, b) => compareDesc(parseISO(a.startDate), parseISO(b.startDate)));
+      pastPeriods.sort((a, b) => compareDesc(parseLocalDate(a.startDate), parseLocalDate(b.startDate)));
       const latest = pastPeriods[0];
       return {
         isPeriod: false,
-        cycleDay: differenceInDays(sDate, parseISO(latest.startDate)) + 1,
+        cycleDay: differenceInDays(sDate, parseLocalDate(latest.startDate)) + 1,
         periodData: latest
       };
     }
@@ -184,24 +192,24 @@ const App: React.FC = () => {
   const todayContext = useMemo(() => {
     const tDate = startOfDay(today);
     const activePeriod = periods.find(p => 
-      isWithinInterval(tDate, { start: parseISO(p.startDate), end: endOfDay(parseISO(p.endDate)) })
+      isWithinInterval(tDate, { start: parseLocalDate(p.startDate), end: endOfDay(parseLocalDate(p.endDate)) })
     );
 
     if (activePeriod) {
       return {
         isPeriod: true,
-        cycleDay: differenceInDays(tDate, parseISO(activePeriod.startDate)) + 1,
+        cycleDay: differenceInDays(tDate, parseLocalDate(activePeriod.startDate)) + 1,
         periodData: activePeriod
       };
     }
 
-    const pastPeriods = periods.filter(p => isBefore(parseISO(p.startDate), addDays(tDate, 1)));
+    const pastPeriods = periods.filter(p => isBefore(parseLocalDate(p.startDate), addDays(tDate, 1)));
     if (pastPeriods.length > 0) {
-      pastPeriods.sort((a, b) => compareDesc(parseISO(a.startDate), parseISO(b.startDate)));
+      pastPeriods.sort((a, b) => compareDesc(parseLocalDate(a.startDate), parseLocalDate(b.startDate)));
       const latest = pastPeriods[0];
       return {
         isPeriod: false,
-        cycleDay: differenceInDays(tDate, parseISO(latest.startDate)) + 1,
+        cycleDay: differenceInDays(tDate, parseLocalDate(latest.startDate)) + 1,
         periodData: latest
       };
     }
@@ -259,8 +267,8 @@ const App: React.FC = () => {
 
     const overlappingPeriodIndex = periods.findIndex(p => 
       isWithinInterval(date, { 
-        start: startOfDay(parseISO(p.startDate)), 
-        end: endOfDay(parseISO(p.endDate)) 
+        start: startOfDay(parseLocalDate(p.startDate)), 
+        end: endOfDay(parseLocalDate(p.endDate)) 
       })
     );
 
@@ -277,7 +285,7 @@ const App: React.FC = () => {
     }
 
     const nearPeriodIndex = periods.findIndex(p => {
-      const pStart = startOfDay(parseISO(p.startDate));
+      const pStart = startOfDay(parseLocalDate(p.startDate));
       const diff = Math.abs(differenceInDays(date, pStart));
       return diff <= 5; 
     });

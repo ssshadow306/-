@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import { 
   format, 
@@ -8,14 +9,24 @@ import {
   isSameDay, 
   addDays,
   addMonths,
-  isWithinInterval
+  isWithinInterval,
+  startOfMonth as startOfMonthFn, // Rename to avoid conflict if we used mixed imports
+  // startOfWeek, // Removed from destructuring
+  // parseISO     // Removed from destructuring
 } from 'date-fns';
+// Direct imports to fix "no exported member" errors
 import startOfMonth from 'date-fns/startOfMonth';
 import startOfWeek from 'date-fns/startOfWeek';
-import parseISO from 'date-fns/parseISO';
+// Import locale from specific path
 import zhTW from 'date-fns/locale/zh-TW';
 import { ChevronLeft, ChevronRight, Droplets, Trash2, Edit2 } from 'lucide-react';
 import { PeriodCycle, SymptomLog } from '../types';
+
+// Safe date parser for YYYY-MM-DD to Local Date
+const parseLocalDate = (dateStr: string) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 
 interface CalendarViewProps {
   periods: PeriodCycle[];
@@ -56,7 +67,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({
 
     // Check if in recorded period (any day)
     const isPeriod = periods.some(p => 
-      isWithinInterval(day, { start: parseISO(p.startDate), end: parseISO(p.endDate) })
+      isWithinInterval(day, { start: parseLocalDate(p.startDate), end: parseLocalDate(p.endDate) })
     );
 
     // Check if predicted
@@ -67,7 +78,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({
     }
 
     // Check symptoms
-    const hasLog = symptoms.some(s => isSameDay(parseISO(s.date), day));
+    const hasLog = symptoms.some(s => isSameDay(parseLocalDate(s.date), day));
 
     return { isPeriod, isStartDate, isPredicted, hasLog };
   };
