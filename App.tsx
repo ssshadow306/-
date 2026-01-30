@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Calendar as CalendarIcon, 
@@ -18,11 +17,10 @@ import {
   compareAsc,
   compareDesc,
   endOfDay,
-  isSameDay,
-  parseISO,
-  startOfDay
+  isSameDay
 } from 'date-fns';
-import { zhTW } from 'date-fns/locale';
+import parseISO from 'date-fns/parseISO';
+import startOfDay from 'date-fns/startOfDay';
 
 import CalendarView from './components/CalendarView';
 import SymptomLogger from './components/SymptomLogger';
@@ -30,52 +28,12 @@ import ChatInterface from './components/ChatInterface';
 import { getAIAdvice } from './services/geminiService';
 import { PeriodCycle, SymptomLog, AppTab, UserSettings, ChatMessage } from './types';
 
-// Browser API Wrapper for Notifications with Vibration
-const sendNotification = (title: string, body: string) => {
-  if (!("Notification" in window)) {
-    console.log("Notification not supported");
-    return;
-  }
-
-  // Trigger vibration if supported (Android mainly)
-  if ("vibrate" in navigator) {
-    try {
-      navigator.vibrate([200, 100, 200]);
-    } catch (e) {
-      console.error("Vibration failed", e);
-    }
-  }
-  
-  const options = {
-    body,
-    icon: '/favicon.ico',
-    vibrate: [200, 100, 200],
-    tag: 'luna-notification',
-    requireInteraction: false
-  };
-
-  if (Notification.permission === "granted") {
-    try {
-      new Notification(title, options);
-    } catch (e) {
-      console.error("Notification creation failed", e);
-    }
-  } else if (Notification.permission !== "denied") {
-    Notification.requestPermission().then((permission) => {
-      if (permission === "granted") {
-        new Notification(title, options);
-      }
-    });
-  }
-};
-
 const App: React.FC = () => {
   // --- State ---
   const [activeTab, setActiveTab] = useState<AppTab>(AppTab.CALENDAR);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date()); // 日曆選擇的日期
-  const [today, setToday] = useState<Date>(new Date()); // 真實的今天
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [today, setToday] = useState<Date>(new Date());
   
-  // 定時更新「今天」的狀態，避免跨日時過期
   useEffect(() => {
     const timer = setInterval(() => setToday(new Date()), 60000 * 60);
     return () => clearInterval(timer);
@@ -156,7 +114,7 @@ const App: React.FC = () => {
     }
   };
 
-  // --- Logic ---
+  // --- Logic & Prediction ---
 
   const sortedPeriods = useMemo(() => {
     return [...periods].sort((a, b) => compareAsc(parseISO(a.startDate), parseISO(b.startDate)));
@@ -174,10 +132,28 @@ const App: React.FC = () => {
     return differenceInDays(predictedNextDate, today);
   }, [predictedNextDate, today]);
 
-  // Logic for the SELECTED date context (for Calendar display)
+  // --- Notification Scheduler (Service Worker Integration) ---
+  useEffect(() => {
+    // 當設定開啟、或預測日期改變時，通知 Service Worker 更新排程
+    if (settings.notificationsEnabled && predictedNextDate && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      const targetDateStr = format(predictedNextDate, 'yyyy-MM-dd');
+      
+      // 傳送訊息給 SW
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SCHEDULE_NOTIFICATION',
+        payload: {
+          targetDate: targetDateStr,
+          daysBefore: 2, // 提前2天通知
+          title: 'LunaFlow 溫馨提醒',
+          body: `親愛的，預計月經將在 2 天後 (${format(predictedNextDate, 'M/d')}) 來臨，記得準備衛生用品喔！`
+        }
+      });
+    }
+  }, [settings.notificationsEnabled, predictedNextDate]);
+
+  // Logic for the SELECTED date context
   const selectedDateContext = useMemo(() => {
     const sDate = startOfDay(selectedDate);
-    // Find period active on selected date
     const activePeriod = periods.find(p => 
       isWithinInterval(sDate, { start: parseISO(p.startDate), end: endOfDay(parseISO(p.endDate)) })
     );
@@ -190,7 +166,6 @@ const App: React.FC = () => {
       };
     }
 
-    // Find the latest period BEFORE selected date
     const pastPeriods = periods.filter(p => isBefore(parseISO(p.startDate), addDays(sDate, 1)));
     if (pastPeriods.length > 0) {
       pastPeriods.sort((a, b) => compareDesc(parseISO(a.startDate), parseISO(b.startDate)));
@@ -205,7 +180,7 @@ const App: React.FC = () => {
     return { isPeriod: false, cycleDay: 1, periodData: undefined };
   }, [periods, selectedDate]);
 
-  // Logic for TODAY'S context (for AI Advice)
+  // Logic for TODAY'S context
   const todayContext = useMemo(() => {
     const tDate = startOfDay(today);
     const activePeriod = periods.find(p => 
@@ -233,18 +208,16 @@ const App: React.FC = () => {
     return { isPeriod: false, cycleDay: 1, periodData: undefined };
   }, [periods, today]);
 
-
-  // Fetch Smart Advice (Always for TODAY)
+  // Fetch Smart Advice
   useEffect(() => {
     let isMounted = true;
     const fetchAdvice = async () => {
       setLoadingAdvice(true);
-      // AI Always looks at TODAY's symptoms
       const todayStr = format(today, 'yyyy-MM-dd');
       const log = symptoms.find(s => s.date === todayStr);
       
       const advice = await getAIAdvice(
-        today,  // Always pass today
+        today,
         todayContext.periodData, 
         log, 
         todayContext.cycleDay, 
@@ -258,9 +231,7 @@ const App: React.FC = () => {
       }
     };
 
-    // Update advice when symptoms change or tab switches to calendar
     if (activeTab === AppTab.CALENDAR) {
-       // Debounce slightly to simulate thinking
        const timer = setTimeout(fetchAdvice, 300);
        return () => clearTimeout(timer);
     }
@@ -275,7 +246,6 @@ const App: React.FC = () => {
 
   const handlePeriodToggle = (date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd');
-
     const exactStartPeriodIndex = periods.findIndex(p => p.startDate === dateStr);
 
     if (exactStartPeriodIndex >= 0) {
@@ -297,13 +267,11 @@ const App: React.FC = () => {
     if (overlappingPeriodIndex >= 0) {
       const newPeriods = [...periods];
       const endDate = addDays(date, settings.periodLength - 1);
-      
       newPeriods[overlappingPeriodIndex] = {
         ...newPeriods[overlappingPeriodIndex],
         startDate: dateStr,
         endDate: format(endDate, 'yyyy-MM-dd')
       };
-      
       setPeriods(newPeriods);
       return;
     }
@@ -317,13 +285,11 @@ const App: React.FC = () => {
     if (nearPeriodIndex >= 0) {
       const newPeriods = [...periods];
       const endDate = addDays(date, settings.periodLength - 1);
-      
       newPeriods[nearPeriodIndex] = {
         ...newPeriods[nearPeriodIndex],
         startDate: dateStr,
         endDate: format(endDate, 'yyyy-MM-dd')
       };
-      
       setPeriods(newPeriods);
     } else {
       const endDate = addDays(date, settings.periodLength - 1);
@@ -339,58 +305,68 @@ const App: React.FC = () => {
   const handleUpdateSymptom = (log: SymptomLog) => {
     const existingIndex = symptoms.findIndex(s => s.date === log.date);
     let newSymptoms = [...symptoms];
-
     const isEmpty = log.symptoms.length === 0 && log.mood.length === 0 && !log.notes.trim();
 
     if (isEmpty) {
-      if (existingIndex >= 0) {
-        newSymptoms.splice(existingIndex, 1);
-      }
+      if (existingIndex >= 0) newSymptoms.splice(existingIndex, 1);
     } else {
-      if (existingIndex >= 0) {
-        newSymptoms[existingIndex] = log;
-      } else {
-        newSymptoms.push(log);
-      }
+      if (existingIndex >= 0) newSymptoms[existingIndex] = log;
+      else newSymptoms.push(log);
     }
-    
     setSymptoms(newSymptoms);
   };
 
-  const toggleNotifications = async () => {
+  // Robust Notification Handler
+  const toggleNotifications = () => {
     if (!("Notification" in window)) {
-      alert("您的裝置不支援原生通知。");
+      alert("您的裝置不支援通知功能。");
       return;
     }
 
-    if (!settings.notificationsEnabled) {
-      if (Notification.permission === 'granted') {
-         setSettings(prev => ({...prev, notificationsEnabled: true}));
-         sendNotification("通知已開啟", "LunaFlow 將在經期來臨前提醒妳。");
-      } else {
-         try {
-           const permission = await Notification.requestPermission();
-           if (permission === 'granted') {
-              setSettings(prev => ({...prev, notificationsEnabled: true}));
-              sendNotification("通知已開啟", "LunaFlow 將在經期來臨前提醒妳。");
-           } else {
-              alert("請在瀏覽器設定中允許通知權限，才能收到經期提醒。");
-           }
-         } catch (e) {
-            console.error("Permission request failed", e);
-            alert("無法請求通知權限。");
-         }
-      }
+    // Always request permission if not explicitly granted
+    if (Notification.permission !== 'granted') {
+      Notification.requestPermission().then((permission) => {
+        if (permission === "granted") {
+          setSettings(prev => ({...prev, notificationsEnabled: true}));
+          // Send a test notification
+          new Notification("通知已啟用", {
+             body: "LunaFlow 將會為您追蹤生理週期",
+             icon: "/icon.png",
+             vibrate: [200], // Short vibration
+             tag: 'luna-test'
+          } as any);
+        } else {
+          setSettings(prev => ({...prev, notificationsEnabled: false}));
+          alert("請在設定中允許通知權限，才能收到經期提醒。");
+        }
+      });
     } else {
-      setSettings(prev => ({...prev, notificationsEnabled: false}));
+      // Permission already granted, just toggle logic
+      setSettings(prev => ({...prev, notificationsEnabled: !prev.notificationsEnabled}));
     }
   };
 
   const simulateUpcomingNotification = () => {
-     if (settings.notificationsEnabled) {
-       sendNotification("LunaFlow 溫馨提醒", "預計月經將在 2 天後來臨，記得準備衛生用品喔！");
+     if (Notification.permission === 'granted') {
+       // Using Service Worker to show notification ensures it works like background notifications
+       if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+         navigator.serviceWorker.ready.then(registration => {
+           registration.showNotification("LunaFlow 溫馨提醒", {
+             body: "預計月經將在 2 天後來臨，記得準備衛生用品喔！",
+             icon: '/icon.png',
+             vibrate: [200], // Short vibration
+             tag: 'luna-simulation'
+           } as any);
+         });
+       } else {
+         new Notification("LunaFlow 溫馨提醒", {
+           body: "預計月經將在 2 天後來臨，記得準備衛生用品喔！",
+           icon: '/icon.png',
+           vibrate: [200]
+         } as any);
+       }
      } else {
-       alert("請先開啟上方的通知模式開關。");
+       toggleNotifications();
      }
   };
 
@@ -400,10 +376,8 @@ const App: React.FC = () => {
     switch (activeTab) {
       case AppTab.CALENDAR:
         return (
-          // Calendar requires its own scrolling context
           <div className="h-full overflow-y-auto no-scrollbar scroll-smooth pb-6">
             <div className="animate-fade-in">
-              {/* Install Banner */}
               {isInstallPromptVisible && (
                 <div className="mx-6 mt-4 mb-2 bg-gray-800 text-white p-4 rounded-xl flex justify-between items-center shadow-lg">
                   <div className="text-sm">
@@ -419,7 +393,6 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Header Info Card */}
               <div className="bg-gradient-to-br from-rose-400 to-pink-500 rounded-3xl p-6 text-white shadow-lg mb-6 relative overflow-hidden mx-4 mt-4">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
                 <div className="relative z-10">
@@ -446,7 +419,6 @@ const App: React.FC = () => {
                       )}
                   </div>
                   
-                  {/* Smart Advice Bubble (Always shows info for TODAY) */}
                   <div className="bg-white/20 backdrop-blur-md rounded-xl p-3 text-sm leading-relaxed border border-white/30 flex gap-3 shadow-inner min-h-[60px]">
                       <Sparkles size={18} className="shrink-0 mt-0.5 text-yellow-200" />
                       <div className="w-full">
@@ -487,7 +459,6 @@ const App: React.FC = () => {
       
       case AppTab.CHAT:
         return (
-          // Chat takes full height of the main container
           <div className="h-full flex flex-col">
             <ChatInterface 
               messages={chatMessages} 
@@ -503,12 +474,10 @@ const App: React.FC = () => {
 
       case AppTab.SETTINGS:
         return (
-          // Settings requires its own scrolling context
           <div className="h-full overflow-y-auto no-scrollbar scroll-smooth">
             <div className="p-4 pb-12 animate-fade-in space-y-4 pt-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-6 px-2">設定</h2>
               
-              {/* Profile Settings */}
               <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
                   <Sparkles size={18} /> 個人檔案
@@ -523,10 +492,8 @@ const App: React.FC = () => {
                       className="w-24 bg-gray-50 border border-gray-200 rounded-lg p-2 text-center focus:ring-2 focus:ring-pink-300 outline-none transition-all"
                   />
                 </div>
-                <p className="text-xs text-gray-400 mt-2">Luna 會用這個名字稱呼妳喔 ❤️</p>
               </div>
 
-              {/* Cycle Settings */}
               <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
                   <SettingsIcon size={18} /> 週期設定
@@ -553,7 +520,6 @@ const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Notifications */}
               <div className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
                   <Bell size={18} /> 通知設定
@@ -568,19 +534,19 @@ const App: React.FC = () => {
                     <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${settings.notificationsEnabled ? 'left-7' : 'left-1'}`}></span>
                   </button>
                 </div>
+                <p className="text-xs text-gray-400 mb-4">開啟後，Luna 將在經期前 2 天發送提醒。App 需保持背景執行以接收通知。</p>
                 
                 <button 
                   onClick={simulateUpcomingNotification}
                   className="w-full py-3 bg-pink-100 text-pink-600 rounded-xl text-sm font-bold hover:bg-pink-200 transition-colors active:scale-95 cursor-pointer"
                 >
-                  模擬「經期前2天」通知
+                  測試通知 (立即觸發)
                 </button>
               </div>
               
-              {/* Info */}
               <div className="text-center text-xs text-gray-400 mt-8">
                   <p>LunaFlow 智能助手</p>
-                  <p>離線版 v5.3 • 無縫 UI</p>
+                  <p>離線版 v5.4 • Android 優化</p>
               </div>
             </div>
           </div>
@@ -591,15 +557,11 @@ const App: React.FC = () => {
   };
 
   return (
-    // Root container: Full viewport height, flex column
     <div className="h-[100dvh] bg-pink-50 max-w-md mx-auto relative shadow-2xl flex flex-col overflow-hidden">
-      
-      {/* Main Content Area: Takes up all available space above the nav */}
       <main className="flex-1 relative overflow-hidden w-full">
         {renderContent()}
       </main>
 
-      {/* Bottom Navigation: Natural stack flow (not fixed), ensures no gap with chat input */}
       <nav className="w-full bg-white/95 backdrop-blur-sm border-t border-gray-100 pb-safe pt-2 px-6 flex justify-between items-center text-gray-400 z-50 shrink-0">
         <button 
           onClick={() => setActiveTab(AppTab.CALENDAR)}

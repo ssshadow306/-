@@ -56,14 +56,27 @@
     <script type="module" src="/index.tsx"></script>
     <script>
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/service-worker.js')
-            .then((registration) => {
-              console.log('ServiceWorker registration successful with scope: ', registration.scope);
-            })
-            .catch((err) => {
-              console.log('ServiceWorker registration failed: ', err);
-            });
+        window.addEventListener('load', async () => {
+          try {
+            const registration = await navigator.serviceWorker.register('/service-worker.js');
+            console.log('ServiceWorker registered with scope:', registration.scope);
+
+            // 嘗試註冊 Periodic Background Sync (若瀏覽器/Wrapper 支援)
+            if ('periodicSync' in registration) {
+              const status = await navigator.permissions.query({
+                name: 'periodic-background-sync',
+              });
+              
+              if (status.state === 'granted') {
+                await registration.periodicSync.register('check-period', {
+                  minInterval: 24 * 60 * 60 * 1000, // 每天檢查一次
+                });
+                console.log('Periodic Sync registered!');
+              }
+            }
+          } catch (err) {
+            console.log('ServiceWorker/Sync registration failed:', err);
+          }
         });
       }
     </script>
